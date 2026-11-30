@@ -403,6 +403,34 @@ final class AIService {
         }
     }
 
+    /// An outfit seen in a photo (somebody else's, a screenshot), made again with the pieces of the
+    /// closet: what it is made of, and for each piece the one of the closet that stands in for it.
+    func remake(_ photo: UIImage, items: [Item]) async throws -> [LookPiece] {
+        let owned = items.filter { !$0.stored }
+        let list = Array(owned.prefix(300))
+        let system = "You are a stylist who rebuilds an outfit seen in a photo with the clothes a person already owns. \(languageRule)"
+        let prompt = """
+        The photo shows an outfit: somebody wearing it, or its pieces laid out. First work out what it is made of: every piece of clothing, the shoes, the bag and the accessories that stand out, from the head to the feet, at most \(Remake.limit). Leave out what you cannot see.
+
+        These are the clothes the person owns, numbered:
+        \(Self.catalogue(list))
+
+        For each piece of the outfit, pick the owned piece that could take its place: the same kind of piece (a jacket for a jacket, trousers for trousers, shoes for shoes), then the closest color and style. Use 0 when nothing owned is close enough. Never use the same number twice.
+        Answer only with a JSON object: {"pieces": [{"what": "...", "category": "...", "colors": ["..."], "match": 0}]} where
+        "what": a short name of the piece in the photo, 2-4 words, in \(italian ? "Italian" : "English"), the kind first and then the color (e.g. \(italian ? "\"Giacca di pelle nera\", \"Jeans chiari\"" : "\"Black leather jacket\", \"Light jeans\"")),
+        "category": one of \(Category.allCases.map(\.rawValue).joined(separator: ", ")),
+        "colors": 1-2 of these English words, exactly as written: \(PaletteColor.all.map(\.key).joined(separator: ", ")), the main one first,
+        "match": the number of the owned piece, or 0.
+        """
+        let text = try await ask(system: system, prompt: prompt, image: photo, json: true)
+        guard let object = AIJSON.object(text) else { throw AIError.message(String(localized: "L'IA ha risposto in un modo che non capisco: riprova.")) }
+        let pieces = Remake.read(object, list: list, items: owned)
+        if pieces.isEmpty {
+            throw AIError.message(String(localized: "Nella foto non ho trovato un outfit: riprova con una foto in cui i vestiti si vedono bene."))
+        }
+        return pieces
+    }
+
     /// Outfits built around one piece, with a sentence on each.
     func pairings(for item: Item, items: [Item], conditions: Conditions?) async throws -> [AIOutfit] {
         let others = items.filter { $0.id != item.id && !$0.stored }

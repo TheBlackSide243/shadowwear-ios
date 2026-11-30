@@ -135,8 +135,7 @@ struct OutfitEditor: View {
         var saved = outfit
         if saved.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             // A name from the pieces, so the grid does not fill with "Outfit".
-            saved.name = pieces.filter { [.top, .dress, .bottom].contains($0.category) }
-                .prefix(2).map(\.displayName).joined(separator: " + ")
+            saved.name = Outfit.name(for: pieces)
         }
         closet.update(saved)
         done(saved.id)

@@ -25,7 +25,7 @@ enum Demo {
         case "today": .today
         case "outfits", "outfit", "compose": .outfits
         case "diary": .diary
-        case "more", "stylist", "packing", "tripform", "packpick", "laundry", "season", "clearout", "wishlist", "stats", "ai", "selfie": .more
+        case "more", "stylist", "packing", "tripform", "packpick", "laundry", "season", "clearout", "wishlist", "stats", "ai", "selfie", "mixer", "remake": .more
         default: .closet
         }
     }
@@ -42,6 +42,8 @@ enum Demo {
         case "stats": .stats
         case "ai": .ai
         case "selfie": .selfie
+        case "mixer": .mixer
+        case "remake": .remake
         default: nil
         }
     }
@@ -71,7 +73,7 @@ enum Demo {
         let now = Date()
         var ids: [Int: Item.ID] = [:]
         // The ski gear only for its own pictures: the others show the everyday closet.
-        let all = pieces + (part == "ski" || screen == "ski" ? skiPieces : [])
+        let all = pieces + (part == "ski" || screen == "ski" ? skiPieces : []) + (screen == "mixer" ? mixerPieces : [])
         for (index, piece) in all.enumerated().reversed() {
             let cutout = draw(piece.shape, color: piece.color)
             let original = backdrop(cutout)
@@ -216,6 +218,45 @@ enum Demo {
               brand: "Pellame"),
         Piece(name: "Cappellino", category: .accessory, shape: .cap, color: rgb(108, 112, 58), colors: ["olive"]),
     ]
+
+    /// More to swipe through, for the picture of the mixer.
+    private static let mixerPieces: [Piece] = [
+        Piece(name: "Maglione verde", category: .top, shape: .sweater, color: rgb(52, 104, 78), colors: ["green"]),
+        Piece(name: "Maglietta bianca", category: .top, shape: .tee, color: rgb(242, 241, 236), colors: ["white"]),
+        Piece(name: "Pantaloni neri", category: .bottom, shape: .chinos, color: rgb(34, 34, 38), colors: ["black"]),
+        Piece(name: "Sneakers nere", category: .shoes, shape: .sneaker, color: rgb(36, 36, 40), colors: ["black"]),
+        Piece(name: "Sneakers blu", category: .shoes, shape: .sneaker, color: rgb(46, 74, 140), colors: ["blue"]),
+    ]
+
+    /// An outfit "seen in a photo", for the picture of Rifallo con i miei: a drawing of it, and its
+    /// pieces matched with the demo closet the way the app does (the boots are not in the closet).
+    @MainActor static func look(_ closet: Closet) -> (photo: UIImage, pieces: [LookPiece]) {
+        let size = CGSize(width: 900, height: 1200)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let photo = UIGraphicsImageRenderer(size: size, format: format).image { context in
+            rgb(196, 204, 214).setFill()
+            context.fill(CGRect(origin: .zero, size: size))
+            draw(.jeans, color: rgb(70, 110, 170)).draw(in: CGRect(x: 250, y: 520, width: 400, height: 467))
+            draw(.tee, color: rgb(244, 243, 238)).draw(in: CGRect(x: 215, y: 150, width: 470, height: 548))
+            draw(.jacket, color: rgb(40, 52, 96)).draw(in: CGRect(x: 165, y: 120, width: 570, height: 665))
+            draw(.sneaker, color: rgb(128, 84, 52)).draw(in: CGRect(x: 310, y: 930, width: 280, height: 327))
+        }
+        let seen: [(String, Category, [String])] = [
+            ("Giacca blu scuro", .outerwear, ["navy"]), ("Maglietta bianca", .top, ["white"]),
+            ("Jeans chiari", .bottom, ["blue"]), ("Stivaletti marroni", .shoes, ["brown"]),
+        ]
+        var taken = Set<Item.ID>()
+        let pieces = seen.map { entry -> LookPiece in
+            var piece = LookPiece(what: String(localized: String.LocalizationValue(entry.0)), category: entry.1, colors: entry.2)
+            if let item = Remake.closest(to: piece, in: closet.items, taken: taken) {
+                piece.match = item.id
+                taken.insert(item.id)
+            }
+            return piece
+        }
+        return (photo, pieces)
+    }
 
     private static let skiPieces: [Piece] = [
         Piece(name: "Giacca da sci", category: .ski, shape: .jacket, color: rgb(36, 104, 176), colors: ["blue"],

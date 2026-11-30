@@ -7,6 +7,7 @@ import {
   SEASONS, addDays, band, clearOut, conditionsOf, dayKey, fromKey, idle, lastWorn, laundry, mentioned, packingLines,
   packingPlan, packingReminders, rainy, readable, recapYears, seasonSwap, seasonsOf, seedFor, spending, stats, suggestions,
   up, warmthOf, yearRecap,
+  MIX_EXTRAS, REMAKE_LIMIT, aiObject, mixKinds, mixPieces, mixShuffle, outfitNameFor, remakeRead, wearable,
 } from './logic.mjs';
 
 const IT = (navigator.language || 'it').toLowerCase().startsWith('it');
@@ -243,6 +244,28 @@ const EN = {
   "Non hai ancora outfit salvati: li crei nella pagina Outfit.": "You have no saved outfits yet: you make them on the Outfits page.",
   "Già in valigia": "In the suitcase already",
   "Power": "Power", "Ombra": "Shadow", "Bosco": "Forest", "Oceano": "Ocean", "Carta": "Paper",
+  // The mixer.
+  'Mixer': 'Mixer', 'Mescola': 'Shuffle', 'Salvato': 'Saved', 'Salvato negli outfit.': 'Saved among the outfits.',
+  'Blocca': 'Lock', 'Sblocca': 'Unlock', 'Precedente': 'Previous', 'Successivo': 'Next', 'Il mixer è vuoto': 'The mixer is empty',
+  "Scorri sopra, sotto e scarpe: l'outfit si compone davanti a te.": 'Swipe tops, bottoms and shoes: the outfit comes together in front of you.',
+  "Aggiungi all'armadio almeno una maglia e dei pantaloni, oppure un vestito: poi li mescoli qui.": 'Add at least a top and trousers to the closet, or a dress: then you mix them here.',
+  // An outfit seen in a photo, made again with the closet.
+  'Rifallo con i miei': 'Remake it with mine',
+  'Un outfit visto in una foto, rifatto con i capi del tuo armadio.': 'An outfit seen in a photo, made again with the pieces in your closet.',
+  "Per rifare un outfit serve l'IA": 'Remaking an outfit takes the AI',
+  "Scegli l'indirizzo di Ollama e un modello che guarda le foto nelle impostazioni del sito.": 'Choose the address of Ollama and a model that looks at photos in the settings of the site.',
+  "Hai visto un outfit che ti piace? Scegli la foto o lo screenshot: l'IA guarda com'è fatto e lo rifà con i capi del tuo armadio. La foto non viene salvata.": 'Seen an outfit you like? Choose the photo or the screenshot: the AI looks at how it is made and makes it again with the pieces in your closet. The photo is not saved.',
+  "Scegli la foto dell'outfit": 'Choose the photo of the outfit', "Un'altra foto": 'Another photo',
+  'Puoi anche incollarla (Ctrl+V) o trascinarla qui.': 'You can also paste it (Ctrl+V) or drop it here.',
+  "L'IA guarda l'outfit e cerca tra i tuoi capi…": 'The AI looks at the outfit and searches your pieces…',
+  "L'IA ha risposto in un modo che non capisco: riprova.": 'The AI answered in a way I cannot read: try again.',
+  'Nella foto non ho trovato un outfit: riprova con una foto in cui i vestiti si vedono bene.': 'I found no outfit in the photo: try again with a photo where the clothes show well.',
+  "L'originale": 'The original', 'Con i tuoi capi': 'With your pieces', 'Ne hai': 'You have', 'su': 'of',
+  'Ti manca': 'You are missing it', "Non ce l'ho": "I don't have it", 'Scegli dai tuoi': 'Pick from yours',
+  'Tra le cose da comprare': 'Among the things to buy', 'Aggiunto alle cose da comprare.': 'Added to the things to buy.',
+  "Nell'armadio non c'è niente di questo tipo.": 'There is nothing of this kind in the closet.',
+  'Per salvarlo servono almeno due capi tuoi.': 'Saving it takes at least two pieces of yours.',
+  'Da un outfit visto in una foto.': 'From an outfit seen in a photo.', 'Rifatto da una foto.': 'Remade from a photo.',
 };
 
 function t(text) {
@@ -301,6 +324,10 @@ const state = {
   chat: [], draft: '', thinking: false, chatError: '',
   // The suitcase (one trip, in this browser), the clear-out and the year looked back on.
   trip: kept('sw-trip'), tipsBusy: false, tipsError: '', months: 6, year: null,
+  // The mixer: what is in the middle of each strip and which strips are locked, until the page is closed.
+  mix: { picked: {}, locked: [] },
+  // An outfit seen in a photo: the photo (never sent anywhere but to the AI), its pieces and their matches.
+  look: { photo: null, pieces: [], busy: false, error: '', saved: false, wished: [] },
 };
 
 // ---------- helpers ----------
@@ -342,6 +369,12 @@ const ICONS = {
   palette: '<path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.4 0 2-1 2-2 0-1.7 1-2.5 2.5-2.5H18a2.5 2.5 0 0 0 2.5-2.5c0-5.5-3.8-10-8.5-10Z"/><circle cx="8" cy="11" r="1"/><circle cx="11.5" cy="7.5" r="1"/><circle cx="16" cy="9.5" r="1"/>',
   like: '<path d="M7 10.5V20H4.5v-9.5ZM7 11l4-7.5c1.4 0 2.5 1.1 2.5 2.5v3.5h4.3a2 2 0 0 1 2 2.4l-1.2 6.5a2 2 0 0 1-2 1.6H7"/>',
   dislike: '<g transform="rotate(180 12 12)"><path d="M7 10.5V20H4.5v-9.5ZM7 11l4-7.5c1.4 0 2.5 1.1 2.5 2.5v3.5h4.3a2 2 0 0 1 2 2.4l-1.2 6.5a2 2 0 0 1-2 1.6H7"/></g>',
+  shuffle: '<path d="M3.5 7h3.2c2 0 3.3.9 4.4 2.6l1.8 2.8c1.1 1.7 2.4 2.6 4.4 2.6h3.2M3.5 17h3.2c1.4 0 2.5-.5 3.4-1.4M13.6 8.4c.9-.9 2-1.4 3.7-1.4h3.2"/><path d="m18 4.5 2.5 2.5L18 9.5M18 14.5l2.5 2.5-2.5 2.5"/>',
+  lock: '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>',
+  unlock: '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 7.6-1.7"/>',
+  left: '<path d="m14.5 5.5-6.5 6.5 6.5 6.5"/>',
+  right: '<path d="m9.5 5.5 6.5 6.5-6.5 6.5"/>',
+  photo: '<rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m4 17 4.8-4.3a1.5 1.5 0 0 1 2 0L14 15.5l1.7-1.5a1.5 1.5 0 0 1 2 0l2.8 2.6"/>',
   chart: '<path d="M4 20.5h16"/><rect x="5.5" y="11" width="3" height="7" rx="1"/><rect x="10.5" y="6" width="3" height="12" rx="1"/><rect x="15.5" y="13.5" width="3" height="4.5" rx="1"/>',
 };
 const SVG = 'http://www.w3.org/2000/svg';
@@ -561,7 +594,7 @@ function render() {
   if (!state.status.signedIn) return app.replaceChildren(h('div', { class: 'auth' }, loginView()));
   const views = {
     today: todayView, closet: closetView, outfits: outfitsView, diary: diaryView,
-    stylist: stylistView, packing: packingView, laundry: laundryView, season: seasonView, clearout: clearOutView,
+    stylist: stylistView, remake: remakeView, mixer: mixerView, packing: packingView, laundry: laundryView, season: seasonView, clearout: clearOutView,
     wishes: wishlistView, stats: statsView, settings: settingsView,
   };
   const toWash = laundry(state.items, state.wears).length;
@@ -575,7 +608,7 @@ function render() {
         h('div', { class: 'brand' }, h('img', { src: 'icon.png', alt: '' }), 'ShadowWear'),
         h('nav', { class: 'nav-list' }, [['today', 'Oggi', 'sun'], ['closet', 'Armadio', 'shirt'], ['outfits', 'Outfit', 'grid'], ['diary', 'Diario', 'calendar']].map(item)),
         h('div', { class: 'nav-label' }, t('Strumenti')),
-        h('nav', { class: 'nav-list', style: 'margin-top:0' }, [['stylist', 'Stylist', 'chat'], ['packing', 'Valigia', 'suitcase'], ['laundry', 'Da lavare', 'drop', toWash],
+        h('nav', { class: 'nav-list', style: 'margin-top:0' }, [['stylist', 'Stylist', 'chat'], ['remake', 'Rifallo con i miei', 'photo'], ['mixer', 'Mixer', 'shuffle'], ['packing', 'Valigia', 'suitcase'], ['laundry', 'Da lavare', 'drop', toWash],
           ['season', 'Cambio di stagione', 'leaf'], ['clearout', 'Pulizia dell\'armadio', 'box'], ['wishes', 'Cosa comprare', 'cart'], ['stats', 'Statistiche', 'chart']].map(item)),
         h('div', { class: 'nav-label' }, t('Impostazioni')),
         h('nav', { class: 'nav-list', style: 'margin-top:0' }, item(['settings', 'Impostazioni', 'settings'])),
@@ -1504,6 +1537,325 @@ function stylistView() {
       input,
       h('button', { class: 'icon-btn send', type: 'submit', disabled: state.thinking, 'aria-label': t('Invia'), title: t('Invia') }, icon('up'))));
 }
+
+// ---------- the mixer ----------
+
+/** A dress instead of what goes above and below, and the strips added by hand: kept in this browser. */
+const mixSetup = () => ({ dress: Boolean(kept('sw-mix-dress', false)), extras: (kept('sw-mix-extras', []) ?? []).filter((k) => MIX_EXTRAS.includes(k)) });
+const hasKind = (kind) => state.items.some((i) => i.category === kind && !i.stored);
+
+/** The strips on the page, each {kind, pieces}. */
+function mixStrips() {
+  const { dress, extras } = mixSetup();
+  return mixKinds(dress && hasKind('dress'), extras.filter(hasKind)).map((kind) => ({ kind, pieces: mixPieces(kind, state.items) }));
+}
+
+/** What is in the middle of a strip: the piece moved to, or the first one. */
+function mixPiece(strip) {
+  return strip.pieces.find((p) => p.id === state.mix.picked[strip.kind]) ?? strip.pieces[0] ?? null;
+}
+
+const mixChosen = () => mixStrips().map(mixPiece).filter(Boolean);
+const sameItems = (a, b) => a.length === b.length && a.every((id) => b.some((other) => up(other) === up(id)));
+
+function mixerView() {
+  const head = (...actions) => pageHead(t('Mixer'), t('Scorri sopra, sotto e scarpe: l\'outfit si compone davanti a te.'), actions);
+  if (!hasKind('top') && !hasKind('bottom') && !hasKind('dress')) {
+    return h('div', {}, head(),
+      emptyState('shuffle', t('Il mixer è vuoto'), t('Aggiungi all\'armadio almeno una maglia e dei pantaloni, oppure un vestito: poi li mescoli qui.')));
+  }
+  const setup = mixSetup();
+  const strips = mixStrips();
+  const tracks = new Map();
+  const names = new Map();
+  // The piece a strip is travelling to (an arrow, a shuffle): chosen at once, before it gets there.
+  const aim = new Map();
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const save = h('button', { class: 'btn' });
+  const worn = h('button', { class: 'btn', onclick: () => wear(mixChosen().map((p) => p.id)) }, icon('check', 'sm'), t('L\'ho messo oggi'));
+  // The buttons follow what is in the middle of the strips, without drawing the page again.
+  const sync = () => {
+    const chosen = mixChosen();
+    const ids = chosen.map((p) => p.id);
+    const already = state.outfits.some((o) => sameItems(o.items ?? [], ids));
+    save.replaceChildren(icon(already ? 'check' : 'download', 'sm'), t(already ? 'Salvato' : 'Salva'));
+    save.disabled = already || !wearable(chosen);
+    worn.disabled = !chosen.length;
+  };
+  save.onclick = async () => {
+    const chosen = mixChosen();
+    if (!wearable(chosen)) return;
+    const now = isoNow();
+    const outfit = { id: uuid(), name: outfitNameFor(chosen, displayName), items: chosen.map((p) => p.id), favorite: false, notes: '', created: now, updated: now };
+    try {
+      await api('PUT', `outfits/${outfit.id}`, outfit);
+      await load();
+      render();
+      toast(t('Salvato negli outfit.'));
+    } catch (error) {
+      toast(error.message, 5000);
+    }
+  };
+  /** Brings a piece to the middle of its strip: it is the chosen one from now, while the strip moves. */
+  const center = (kind, id, smooth = true) => {
+    const track = tracks.get(kind);
+    const slot = [...(track?.children ?? [])].find((el) => el.dataset.id === id);
+    if (!slot) return;
+    if (smooth) aim.set(kind, id);
+    if (state.mix.picked[kind] !== id) {
+      state.mix.picked[kind] = id;
+      names.get(kind).textContent = slot.title;
+      sync();
+    }
+    track.scrollTo({ left: slot.offsetLeft - (track.clientWidth - slot.clientWidth) / 2, behavior: smooth && !calm ? 'smooth' : 'auto' });
+  };
+  /** The piece in the middle of a strip becomes the chosen one. */
+  const settle = (kind, track, name) => {
+    const middle = track.scrollLeft + track.clientWidth / 2;
+    let best = null;
+    for (const slot of track.children) {
+      const distance = Math.abs(slot.offsetLeft + slot.clientWidth / 2 - middle);
+      if (!best || distance < best.distance) best = { slot, distance };
+    }
+    if (!best) return;
+    for (const slot of track.children) slot.classList.toggle('on', slot === best.slot);
+    // On its way to a piece chosen with an arrow or a shuffle: the ones it passes are not chosen.
+    if (aim.has(kind)) {
+      if (aim.get(kind) === best.slot.dataset.id) aim.delete(kind);
+      return;
+    }
+    if (state.mix.picked[kind] === best.slot.dataset.id) return;
+    state.mix.picked[kind] = best.slot.dataset.id;
+    name.textContent = best.slot.title;
+    sync();
+  };
+  const strip = ({ kind, pieces }) => {
+    const locked = state.mix.locked.includes(kind);
+    const current = mixPiece({ kind, pieces });
+    const name = h('div', { class: 'strip-name' }, current ? displayName(current) : '');
+    const track = h('div', { class: 'reel', role: 'group', 'aria-label': t(CATEGORY[kind].label) }, pieces.map((item) => h('button', {
+      class: `slot ${item === current ? 'on' : ''}`, 'data-id': item.id, title: displayName(item), 'aria-label': displayName(item),
+      onclick: () => { if (!state.mix.locked.includes(kind)) center(kind, item.id); },
+    }, cover(item))));
+    tracks.set(kind, track);
+    names.set(kind, name);
+    // A finger, the wheel or a key on the strip: the hand decides again where it stops.
+    for (const type of ['pointerdown', 'wheel', 'touchstart', 'keydown']) track.addEventListener(type, () => aim.delete(kind), { passive: true });
+    let frame = 0;
+    track.addEventListener('scroll', () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => settle(kind, track, name));
+    }, { passive: true });
+    const step = (by) => {
+      const index = pieces.findIndex((p) => p.id === (state.mix.picked[kind] ?? pieces[0]?.id));
+      const next = pieces[Math.max(0, Math.min(pieces.length - 1, index + by))];
+      if (next) center(kind, next.id);
+    };
+    const lock = h('button', {
+      class: `icon-btn small lock ${locked ? 'on' : ''}`, 'aria-pressed': String(locked),
+      title: `${t(locked ? 'Sblocca' : 'Blocca')}: ${t(CATEGORY[kind].label)}`, 'aria-label': `${t(locked ? 'Sblocca' : 'Blocca')}: ${t(CATEGORY[kind].label)}`,
+      onclick: () => {
+        state.mix.locked = locked ? state.mix.locked.filter((k) => k !== kind) : [...state.mix.locked, kind];
+        render();
+      },
+    }, icon(locked ? 'lock' : 'unlock'));
+    return h('div', { class: `strip ${locked ? 'locked' : ''}` },
+      lock,
+      h('button', { class: 'icon-btn small arrow prev', disabled: locked || pieces.length < 2, 'aria-label': t('Precedente'), onclick: () => step(-1) }, icon('left')),
+      track,
+      h('button', { class: 'icon-btn small arrow next', disabled: locked || pieces.length < 2, 'aria-label': t('Successivo'), onclick: () => step(1) }, icon('right')),
+      name);
+  };
+  const shuffle = () => {
+    const now = mixStrips();
+    const current = Object.fromEntries(now.map((s) => [s.kind, mixPiece(s)?.id]).filter(([, id]) => id));
+    const mix = mixShuffle(now, current, state.mix.locked);
+    for (const [kind, id] of Object.entries(mix)) {
+      if (id !== current[kind]) center(kind, id);
+    }
+  };
+  const toggle = (key, value) => { keep(key, value); render(); };
+  const more = MIX_EXTRAS.filter(hasKind);
+  const body = h('div', { class: 'mixer' }, strips.map(strip));
+  // After the page is drawn: every strip on the piece it was left on.
+  requestAnimationFrame(() => {
+    for (const { kind, pieces } of strips) {
+      const piece = mixPiece({ kind, pieces });
+      if (piece) center(kind, piece.id, false);
+    }
+  });
+  sync();
+  return h('div', {},
+    head(save, worn, h('button', { class: 'btn primary', onclick: shuffle }, icon('shuffle', 'sm'), t('Mescola'))),
+    hasKind('dress') || more.length ? h('div', { class: 'bar' }, h('div', { class: 'chips' },
+      hasKind('dress') ? h('button', { class: `chip ${setup.dress ? 'on' : ''}`, 'aria-pressed': String(setup.dress), onclick: () => toggle('sw-mix-dress', !setup.dress) }, t('Vestito')) : null,
+      more.map((kind) => {
+        const on = setup.extras.includes(kind);
+        return h('button', {
+          class: `chip ${on ? 'on' : ''}`, 'aria-pressed': String(on),
+          onclick: () => toggle('sw-mix-extras', on ? setup.extras.filter((k) => k !== kind) : [...setup.extras, kind]),
+        }, t(CATEGORY[kind].name));
+      }))) : null,
+    body);
+}
+
+// ---------- an outfit seen in a photo, made again with the closet ----------
+
+/** A photo as the AI wants it: no wider or higher than 1024, JPEG, as a data: address. */
+async function lookPhoto(file) {
+  const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  const scale = Math.min(1, 1024 / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL('image/jpeg', 0.85);
+}
+
+async function remake(file) {
+  if (!file || state.look.busy || !aiReady()) return;
+  state.look = { photo: null, pieces: [], busy: true, error: '', saved: false, wished: [] };
+  render();
+  try {
+    state.look.photo = await lookPhoto(file);
+    render();
+    const list = state.items.filter((i) => !i.stored).slice(0, 300);
+    const system = `You are a stylist who rebuilds an outfit seen in a photo with the clothes a person already owns. ${languageRule()}`;
+    const prompt = [
+      `The photo shows an outfit: somebody wearing it, or its pieces laid out. First work out what it is made of: every piece of clothing, the shoes, the bag and the accessories that stand out, from the head to the feet, at most ${REMAKE_LIMIT}. Leave out what you cannot see.`,
+      '',
+      'These are the clothes the person owns, numbered:',
+      catalogue(list),
+      '',
+      'For each piece of the outfit, pick the owned piece that could take its place: the same kind of piece (a jacket for a jacket, trousers for trousers, shoes for shoes), then the closest color and style. Use 0 when nothing owned is close enough. Never use the same number twice.',
+      'Answer only with a JSON object: {"pieces": [{"what": "...", "category": "...", "colors": ["..."], "match": 0}]} where',
+      `"what": a short name of the piece in the photo, 2-4 words, in ${IT ? 'Italian' : 'English'}, the kind first and then the color (e.g. ${IT ? '"Giacca di pelle nera", "Jeans chiari"' : '"Black leather jacket", "Light jeans"'}),`,
+      `"category": one of ${CATEGORIES.map(([k]) => k).join(', ')},`,
+      `"colors": 1-2 of these English words, exactly as written: ${COLORS.map(([k]) => k).join(', ')}, the main one first,`,
+      '"match": the number of the owned piece, or 0.',
+    ].join('\n');
+    const answer = await api('POST', 'ai/chat', { system, prompt, image: state.look.photo.split(',')[1], json: true });
+    const object = aiObject(answer.text);
+    if (!object) throw new Error(t('L\'IA ha risposto in un modo che non capisco: riprova.'));
+    const pieces = remakeRead(object, list, list, displayName);
+    if (!pieces.length) throw new Error(t('Nella foto non ho trovato un outfit: riprova con una foto in cui i vestiti si vedono bene.'));
+    state.look.pieces = pieces;
+  } catch (error) {
+    state.look.error = error.message;
+  }
+  state.look.busy = false;
+  if (state.tab === 'remake') render();
+}
+
+/** Picks a piece of the closet by hand for one of the look. */
+function pickForLook(piece) {
+  const used = new Set(state.look.pieces.map((p) => p.match).filter(Boolean).map(up));
+  const choices = state.items.filter((i) => !used.has(up(i.id)) && (piece.category === 'other' || i.category === piece.category));
+  dialog(piece.what || t(CATEGORY[piece.category]?.name ?? 'Capo'),
+    choices.length ? h('div', { class: 'grid', style: 'grid-template-columns:repeat(auto-fill,minmax(110px,1fr))' }, choices.map((item) => h('button', {
+      type: 'button', class: 'card pick',
+      onclick: () => { piece.match = item.id; state.look.saved = false; closeDialog(); render(); },
+    }, h('div', { class: 'pic' }, cover(item)), h('div', { class: 'meta' }, h('div', { class: 'name small' }, displayName(item))))))
+      : h('p', { class: 'sub' }, t('Nell\'armadio non c\'è niente di questo tipo.')),
+    [h('button', { class: 'btn', onclick: closeDialog }, t('Annulla'))]);
+}
+
+async function wishFromLook(piece) {
+  const now = isoNow();
+  const wish = { id: uuid(), title: piece.what, link: '', image: '', currency: 'EUR', notes: t('Da un outfit visto in una foto.'), bought: false, created: now, updated: now };
+  if (piece.category !== 'other') wish.category = piece.category;
+  try {
+    await api('PUT', `wishes/${wish.id}`, wish);
+    await load();
+    state.look.wished.push(piece);
+    render();
+    toast(t('Aggiunto alle cose da comprare.'));
+  } catch (error) {
+    toast(error.message, 5000);
+  }
+}
+
+async function saveLook() {
+  const items = piecesOf(state.look.pieces.map((p) => p.match).filter(Boolean));
+  if (items.length < 2) return;
+  const now = isoNow();
+  const outfit = { id: uuid(), name: outfitNameFor(items, displayName), items: items.map((i) => i.id), favorite: false, notes: t('Rifatto da una foto.'), created: now, updated: now };
+  try {
+    await api('PUT', `outfits/${outfit.id}`, outfit);
+    await load();
+    state.look.saved = true;
+    render();
+    toast(t('Salvato negli outfit.'));
+  } catch (error) {
+    toast(error.message, 5000);
+  }
+}
+
+function remakeView() {
+  const subtitle = t('Un outfit visto in una foto, rifatto con i capi del tuo armadio.');
+  if (!aiReady()) {
+    return h('div', {},
+      pageHead(t('Rifallo con i miei'), subtitle),
+      emptyState('photo', t('Per rifare un outfit serve l\'IA'), t('Scegli l\'indirizzo di Ollama e un modello che guarda le foto nelle impostazioni del sito.')),
+      h('div', { class: 'center' }, h('button', { class: 'btn', onclick: () => go('settings') }, icon('settings', 'sm'), t('Imposta l\'IA'))));
+  }
+  const look = state.look;
+  const file = h('input', { type: 'file', accept: 'image/*', hidden: true });
+  file.addEventListener('change', () => remake(file.files[0]));
+  const choose = h('button', { class: 'btn primary', disabled: look.busy, onclick: () => file.click() }, icon('photo', 'sm'), t(look.photo ? 'Un\'altra foto' : 'Scegli la foto dell\'outfit'));
+  const drop = h('div', { class: 'drop' },
+    look.photo ? null : h('div', { class: 'big' }, icon('photo')),
+    h('p', {}, t('Hai visto un outfit che ti piace? Scegli la foto o lo screenshot: l\'IA guarda com\'è fatto e lo rifà con i capi del tuo armadio. La foto non viene salvata.')),
+    h('div', { class: 'row center' }, choose, file),
+    h('p', { class: 'sub small' }, t('Puoi anche incollarla (Ctrl+V) o trascinarla qui.')));
+  drop.addEventListener('dragover', (event) => { event.preventDefault(); drop.classList.add('over'); });
+  drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+  drop.addEventListener('drop', (event) => {
+    event.preventDefault();
+    drop.classList.remove('over');
+    remake([...(event.dataTransfer?.files ?? [])].find((f) => f.type.startsWith('image/')));
+  });
+  const matched = piecesOf(look.pieces.map((p) => p.match).filter(Boolean));
+  const row = (piece) => {
+    const item = piece.match ? itemByID(piece.match) : null;
+    const wished = look.wished.includes(piece);
+    return h('div', { class: 'look-row' },
+      h('div', { class: 'sub small' }, piece.what || t(CATEGORY[piece.category]?.name ?? 'Capo')),
+      item
+        ? pieceLine(item, t(CATEGORY[item.category]?.label ?? ''),
+          h('button', { class: 'btn small', onclick: () => pickForLook(piece) }, t('Cambia')),
+          h('button', { class: 'btn small', onclick: () => { piece.match = null; look.saved = false; render(); } }, t('Non ce l\'ho')))
+        : h('div', { class: 'piece-line missing' },
+          h('div', { class: 'thumb' }, icon('cart')),
+          h('div', { class: 'grow name' }, t('Ti manca')),
+          h('button', { class: 'btn small', disabled: wished, onclick: () => wishFromLook(piece) }, wished ? icon('check', 'sm') : null, t(wished ? 'Tra le cose da comprare' : 'Da comprare')),
+          h('button', { class: 'btn small', onclick: () => pickForLook(piece) }, t('Scegli dai tuoi'))));
+  };
+  return h('div', { class: 'remake' },
+    pageHead(t('Rifallo con i miei'), subtitle),
+    drop,
+    look.busy ? h('div', { class: 'row sub' }, h('span', { class: 'spin' }), t('L\'IA guarda l\'outfit e cerca tra i tuoi capi…')) : null,
+    look.error ? h('div', { class: 'error', role: 'alert' }, look.error) : null,
+    look.photo && !look.pieces.length ? h('div', { class: 'look-photo alone' }, h('img', { src: look.photo, alt: t('L\'originale') })) : null,
+    look.pieces.length ? [
+      h('div', { class: 'look-pair' },
+        h('figure', {}, h('div', { class: 'look-photo' }, h('img', { src: look.photo, alt: '' })), h('figcaption', {}, t('L\'originale'))),
+        h('figure', {}, collage(matched), h('figcaption', {}, t('Con i tuoi capi')))),
+      section('shirt', `${t('Ne hai')} ${matched.length} ${t('su')} ${look.pieces.length}`, null, look.pieces.map(row)),
+      h('div', { class: 'bar' },
+        h('button', { class: 'btn primary', disabled: matched.length < 2 || look.saved, onclick: saveLook }, icon(look.saved ? 'check' : 'download', 'sm'), t(look.saved ? 'Salvato negli outfit.' : 'Salva come outfit')),
+        matched.length < 2 ? h('span', { class: 'sub small' }, t('Per salvarlo servono almeno due capi tuoi.')) : null),
+    ] : null);
+}
+
+// A picture pasted anywhere on the page of "Rifallo con i miei" is the photo of the outfit.
+document.addEventListener('paste', (event) => {
+  if (state.tab !== 'remake' || !state.status?.signedIn || document.getElementById('dialog')?.open) return;
+  const file = [...(event.clipboardData?.files ?? [])].find((f) => f.type.startsWith('image/'));
+  if (!file) return;
+  event.preventDefault();
+  remake(file);
+});
 
 // ---------- the suitcase ----------
 

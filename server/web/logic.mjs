@@ -558,3 +558,165 @@ export function yearRecap(items, outfits, wears, year, name = (item) => item.nam
     best,
   };
 }
+
+// ---------- the mixer ----------
+
+/** The strips there can be, from the head to the feet, and the ones added by hand. */
+export const MIX_ORDER = ['outerwear', 'top', 'dress', 'bottom', 'shoes', 'bag', 'accessory'];
+export const MIX_EXTRAS = ['outerwear', 'bag', 'accessory'];
+
+/** The strips on the page: a dress takes the place of what is worn above and below, and the extra
+ * ones are there when chosen. */
+export function mixKinds(dress, extras = []) {
+  return MIX_ORDER.filter((kind) => {
+    if (kind === 'top' || kind === 'bottom') return !dress;
+    if (kind === 'dress') return Boolean(dress);
+    return kind === 'shoes' || extras.includes(kind);
+  });
+}
+
+/** The pieces of a strip, the newest first: not the ones put away for the season. */
+export function mixPieces(kind, items) {
+  return items.filter((i) => i.category === kind && !i.stored)
+    .sort((a, b) => String(b.created ?? '').localeCompare(String(a.created ?? '')));
+}
+
+/** A new mix, as {kind: id}. The locked strips keep their piece, the others take one by chance: out
+ * of a few tries the one whose colors fight least, and not the outfit that is already there when
+ * another one can be made. `strips` is [{kind, pieces}]. */
+export function mixShuffle(strips, current = {}, locked = [], random = Math.random) {
+  const same = (mix) => strips.every(({ kind }) => mix[kind] === current[kind]);
+  let best = null;
+  let bestClash = Infinity;
+  for (let n = 0; n < 8; n += 1) {
+    const mix = {};
+    const chosen = [];
+    for (const { kind, pieces } of strips) {
+      if (!pieces.length) continue;
+      const kept = locked.includes(kind) ? pieces.find((p) => p.id === current[kind]) : null;
+      const piece = kept ?? pieces[Math.floor(random() * pieces.length)];
+      mix[kind] = piece.id;
+      chosen.push(piece);
+    }
+    if (same(mix)) continue;
+    const fight = clash(chosen);
+    if (fight < bestClash) {
+      best = mix;
+      bestClash = fight;
+    }
+    if (fight === 0) break;
+  }
+  return best ?? { ...current };
+}
+
+/** The name an outfit takes when none was written: what is worn above and below. */
+export function outfitNameFor(pieces, name = (item) => item.name ?? '') {
+  return pieces.filter((p) => ['top', 'dress', 'bottom'].includes(p.category)).slice(0, 2).map(name).join(' + ');
+}
+
+// ---------- an outfit seen in a photo, made again with the closet ----------
+
+export const COLOR_KEYS = ['black', 'white', 'grey', 'beige', 'brown', 'red', 'burgundy', 'pink', 'orange', 'yellow',
+  'olive', 'green', 'lightblue', 'blue', 'navy', 'purple'];
+/** More pieces than this in one outfit are a mistake of the model. */
+export const REMAKE_LIMIT = 8;
+/** From here up a piece of the closet is close enough to stand in. */
+const ENOUGH = 2;
+/** Colors that look alike from a distance: one stands in for the other, less well than the same. */
+const FAMILIES = [['blue', 'navy', 'lightblue'], ['red', 'burgundy'], ['beige', 'brown'], ['white', 'beige'],
+  ['black', 'grey'], ['green', 'olive'], ['pink', 'purple'], ['orange', 'yellow']];
+
+/** The AI's JSON, which is not always clean: code fences or words around it. */
+export function aiObject(text) {
+  const read = (value) => {
+    try {
+      const parsed = JSON.parse(value);
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null;
+    } catch {
+      return null;
+    }
+  };
+  const whole = read(String(text ?? ''));
+  if (whole) return whole;
+  const match = String(text ?? '').match(/\{[\s\S]*\}/);
+  return match ? read(match[0]) : null;
+}
+
+/** The words of a name that say something: four letters or more, without accents or capitals. */
+export function nameWords(text) {
+  return new Set(String(text ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+    .split(/[^a-z]+/).filter((w) => w.length >= 4));
+}
+
+/** Whether a piece of the closet of one kind can stand in for one seen as another kind: the same
+ * kind, or the pair models mix up (a shirt worn open as a jacket, a cardigan). */
+export function fitsKind(own, seen) {
+  if (own === seen || seen === 'other') return true;
+  return (own === 'top' && seen === 'outerwear') || (own === 'outerwear' && seen === 'top');
+}
+
+/** How much a piece of the closet looks like one of the look: 0 for nothing in common. */
+export function similarity(item, piece, name = (i) => i.name ?? '') {
+  let score = 0;
+  const seen = piece.colors?.[0];
+  const own = item.colors?.[0];
+  if (seen) {
+    if (own === seen) score += 3;
+    else if ((item.colors ?? []).includes(seen) || (own && piece.colors.includes(own))) score += 2;
+    else if (own && FAMILIES.some((f) => f.includes(own) && f.includes(seen))) score += 1.2;
+  }
+  const mine = nameWords([name(item), item.style, item.material, item.pattern].filter(Boolean).join(' '));
+  const shared = [...nameWords(piece.what)].filter((w) => mine.has(w)).length;
+  return score + Math.min(2, shared) * 1.5;
+}
+
+/** The piece of the closet closest to one of the look, when one is close enough: the same kind,
+ * then the color and the words of its name. `taken` is a Set of ids in capitals. */
+export function closestPiece(piece, items, taken = new Set(), name = undefined) {
+  let best = null;
+  let bestScore = ENOUGH;
+  for (const item of items) {
+    if (taken.has(up(item.id)) || item.stored || item.category !== piece.category) continue;
+    const score = similarity(item, piece, name);
+    if (score >= bestScore && (best === null || score > bestScore)) {
+      best = item;
+      bestScore = score;
+    }
+  }
+  return best;
+}
+
+/** The AI's answer as the pieces of the look, each {what, category, colors, match}: `list` is the
+ * numbered closet the AI was shown, `items` what may be picked from when the AI proposed nothing
+ * (or something of another kind). `match` is the id of a piece of the closet, or null. */
+export function remakeRead(object, list, items, name = undefined) {
+  const entries = (Array.isArray(object?.pieces) ? object.pieces : []).filter((e) => e && typeof e === 'object').slice(0, REMAKE_LIMIT);
+  const pieces = [];
+  const proposed = [];
+  for (const entry of entries) {
+    const what = typeof entry.what === 'string' ? entry.what.trim().slice(0, 60) : '';
+    const category = CATEGORY_ORDER.includes(entry.category) ? entry.category : 'other';
+    if (!what && category === 'other') continue;
+    const colors = [...new Set((Array.isArray(entry.colors) ? entry.colors : []).map((c) => String(c).trim().toLowerCase()))]
+      .filter((c) => COLOR_KEYS.includes(c)).slice(0, 3);
+    pieces.push({ what, category, colors, match: null });
+    proposed.push(Number.parseInt(String(entry.match ?? '').replace(/[^0-9-]/g, ''), 10));
+  }
+  const taken = new Set();
+  // What the AI proposed first, when it is a piece of the list, of the right kind, not used twice.
+  pieces.forEach((piece, index) => {
+    const item = list[proposed[index] - 1];
+    if (!item || !fitsKind(item.category, piece.category) || taken.has(up(item.id))) return;
+    piece.match = item.id;
+    taken.add(up(item.id));
+  });
+  // Then the closest piece of the closet for what is still without one.
+  for (const piece of pieces) {
+    if (piece.match) continue;
+    const item = closestPiece(piece, items, taken, name);
+    if (!item) continue;
+    piece.match = item.id;
+    taken.add(up(item.id));
+  }
+  return pieces;
+}
