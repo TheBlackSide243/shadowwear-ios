@@ -169,6 +169,10 @@ struct MixerView: View {
 
 /// One strip of the mixer: the pieces of a kind side by side, the one in the middle lit and the
 /// others dimmed beside it. Swiping stops on a piece; the lock keeps it there.
+///
+/// Where the strip is and where it goes is worked out here, from the width of a piece: the strip
+/// has an empty space at each end, so that piece number n is in the middle when the strip has
+/// moved n pieces. (The system's own scroll positions stop short of the last pieces of a strip.)
 private struct MixerStrip: View {
     let kind: Category
     let pieces: [Item]
@@ -176,40 +180,43 @@ private struct MixerStrip: View {
     @Binding var selection: Item.ID?
     let locked: Bool
     let toggleLock: () -> Void
+    /// The piece in the middle right now, while the strip moves.
+    @State private var middle: Item.ID?
+    /// The piece the strip is travelling to (a shuffle, a tap on a piece): the ones it passes on
+    /// its way are not chosen.
+    @State private var aim: Item.ID?
+
+    private var lit: Item.ID? { middle ?? selection }
 
     var body: some View {
         GeometryReader { g in
-            let card = min(height * 0.86, g.size.width * 0.46)
-            ScrollView(.horizontal, showsIndicators: false) {
-                // Not a lazy stack: a shuffle jumps to any piece of the strip, and a piece not laid
-                // out yet is not reached (the strip stops short of it).
-                HStack(spacing: 0) {
-                    ForEach(pieces) { item in
-                        let on = item.id == selection
-                        PieceImage(item: item)
-                            .padding(.top, 10)
-                            .padding(.bottom, 26)
-                            .padding(.horizontal, 6)
-                            .frame(width: card, height: height)
-                            .scaleEffect(on ? 1 : 0.68)
-                            .opacity(on ? 1 : 0.32)
-                            .animation(.snappy(duration: 0.22), value: on)
-                            .contentShape(Rectangle())
-                            .onTapGesture {
-                                guard !locked else { return }
-                                withAnimation(.snappy(duration: 0.3)) { selection = item.id }
-                            }
-                            .accessibilityElement()
-                            .accessibilityLabel(Text(item.displayName))
-                            .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+            let card = max(1, min(height * 0.86, g.size.width * 0.46))
+            let side = max(0, (g.size.width - card) / 2)
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 0) {
+                        Color.clear.frame(width: side, height: 1)
+                        ForEach(pieces) { item in
+                            slot(item, card: card).id(item.id)
+                        }
+                        Color.clear.frame(width: side, height: 1)
+                    }
+                    .background {
+                        GeometryReader { content in
+                            let moved = -content.frame(in: .named(kind.rawValue)).minX
+                            Color.clear.onChange(of: Int((moved / card).rounded())) { _, index in arrived(at: index) }
+                        }
                     }
                 }
-                .scrollTargetLayout()
+                .coordinateSpace(name: kind.rawValue)
+                .scrollTargetBehavior(PieceSnap(step: card))
+                .scrollDisabled(locked)
+                .onChange(of: selection) { _, new in travel(to: new, with: proxy, animated: true) }
+                .onAppear {
+                    // After the first layout: before it there is nowhere to scroll to.
+                    DispatchQueue.main.async { travel(to: selection, with: proxy, animated: false) }
+                }
             }
-            .scrollTargetBehavior(.viewAligned)
-            .scrollPosition(id: $selection, anchor: .center)
-            .contentMargins(.horizontal, max(0, (g.size.width - card) / 2), for: .scrollContent)
-            .scrollDisabled(locked)
         }
         .frame(height: height)
         .background(Theme.stage, in: Theme.round)
@@ -238,5 +245,67 @@ private struct MixerStrip: View {
         }
         .sensoryFeedback(.selection, trigger: selection)
         .sensoryFeedback(.impact(weight: .light), trigger: locked)
+    }
+
+    private func slot(_ item: Item, card: CGFloat) -> some View {
+        let on = item.id == lit
+        return PieceImage(item: item)
+            .padding(.top, 10)
+            .padding(.bottom, 26)
+            .padding(.horizontal, 6)
+            .frame(width: card, height: height)
+            .scaleEffect(on ? 1 : 0.68)
+            .opacity(on ? 1 : 0.32)
+            .animation(.snappy(duration: 0.22), value: on)
+            .contentShape(Rectangle())
+            .onTapGesture {
+                if !locked { selection = item.id }
+            }
+            .accessibilityElement()
+            .accessibilityLabel(Text(item.displayName))
+            .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+    }
+
+    /// The strip has moved to another piece: it is the chosen one, unless the strip is only passing
+    /// it on its way to another.
+    private func arrived(at index: Int) {
+        guard pieces.indices.contains(index) else { return }
+        let id = pieces[index].id
+        middle = id
+        if let aim {
+            if aim == id { self.aim = nil }
+            return
+        }
+        if selection != id { selection = id }
+    }
+
+    /// Brings the strip to a piece chosen elsewhere (a shuffle, a tap).
+    private func travel(to id: Item.ID?, with proxy: ScrollViewProxy, animated: Bool) {
+        guard let id, pieces.contains(where: { $0.id == id }), id != (middle ?? pieces.first?.id) else { return }
+        aim = id
+        if animated {
+            withAnimation(.snappy(duration: 0.45)) { proxy.scrollTo(id, anchor: .center) }
+        } else {
+            proxy.scrollTo(id, anchor: .center)
+        }
+        // Should the strip be stopped on its way (a finger on it), the piece it stopped on is the
+        // chosen one: what is lit and what is chosen never stay apart.
+        Task {
+            try? await Task.sleep(for: .seconds(1))
+            guard aim == id else { return }
+            aim = nil
+            let now = middle ?? pieces.first?.id
+            if now != selection { selection = now }
+        }
+    }
+}
+
+/// Stops the strip on a piece: its position is always a whole number of pieces.
+private struct PieceSnap: ScrollTargetBehavior {
+    let step: CGFloat
+
+    func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
+        guard step > 0 else { return }
+        target.rect.origin.x = (target.rect.origin.x / step).rounded() * step
     }
 }
