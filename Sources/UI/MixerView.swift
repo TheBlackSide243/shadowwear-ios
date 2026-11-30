@@ -181,7 +181,9 @@ private struct MixerStrip: View {
         GeometryReader { g in
             let card = min(height * 0.86, g.size.width * 0.46)
             ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(spacing: 0) {
+                // Not a lazy stack: a shuffle jumps to any piece of the strip, and a piece not laid
+                // out yet is not reached (the strip stops short of it).
+                HStack(spacing: 0) {
                     ForEach(pieces) { item in
                         let on = item.id == selection
                         PieceImage(item: item)
