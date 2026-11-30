@@ -740,3 +740,44 @@
 "Skipass, crema solare e burrocacao" = "Ski pass, sunscreen and lip balm";
 "Scaldacollo e calze termiche di ricambio" = "Neck warmer and spare thermal socks";
 "Nell'armadio non hai ancora capi da sci: aggiungili scegliendo il tipo Sci e neve, poi li metti in valigia da qui." = "There is no ski gear in the closet yet: add it with the type Ski and snow, then put it in the suitcase from here.";
+
+/* Mixer */
+"Il mixer è vuoto" = "The mixer is empty";
+"Aggiungi all'armadio almeno una maglia e dei pantaloni, oppure un vestito: poi li mescoli qui." = "Add at least a top and trousers to the closet, or a dress: then you mix them here.";
+"Scorri sopra, sotto e scarpe: l'outfit si compone davanti a te." = "Swipe tops, bottoms and shoes: the outfit comes together in front of you.";
+"Mescola" = "Shuffle";
+"Salvato" = "Saved";
+"Salvato negli outfit." = "Saved among the outfits.";
+"Annotato nel diario di oggi." = "Written in today's diary.";
+"Blocca: %@" = "Lock: %@";
+"Sblocca: %@" = "Unlock: %@";
+"Maglione verde" = "Green jumper";
+"Maglietta bianca" = "White T-shirt";
+"Pantaloni neri" = "Black trousers";
+"Sneakers nere" = "Black sneakers";
+"Sneakers blu" = "Blue sneakers";
+
+/* An outfit seen in a photo, made again with the closet */
+"Rifallo con i miei" = "Remake it with mine";
+"Un outfit visto in una foto, rifatto con i capi del tuo armadio." = "An outfit seen in a photo, made again with the pieces in your closet.";
+"Per rifare un outfit serve un'IA che guarda le foto: il server ShadowWear o un tuo servizio IA." = "Remaking an outfit takes an AI that looks at photos: the ShadowWear server or an AI service of yours.";
+"Hai visto un outfit che ti piace? Scegli la foto o lo screenshot: l'IA guarda com'è fatto e lo rifà con i capi del tuo armadio. Quello che ti manca lo puoi mettere tra le cose da comprare. La foto non viene salvata." = "Seen an outfit you like? Choose the photo or the screenshot: the AI looks at how it is made and makes it again with the pieces in your closet. What you are missing can go among the things to buy. The photo is not saved.";
+"Scegli la foto dell'outfit" = "Choose the photo of the outfit";
+"Incolla la foto copiata" = "Paste the copied photo";
+"L'IA guarda l'outfit e cerca tra i tuoi capi…" = "The AI looks at the outfit and searches your pieces…";
+"L'originale" = "The original";
+"Con i tuoi capi" = "With your pieces";
+"Ne hai %lld su %lld" = "You have %lld of %lld";
+"Salva come outfit" = "Save as an outfit";
+"Per salvarlo servono almeno due capi tuoi." = "Saving it takes at least two pieces of yours.";
+"Scegline un altro" = "Choose another";
+"Non ce l'ho" = "I don't have it";
+"Ti manca" = "You are missing it";
+"Tra le cose da comprare" = "Among the things to buy";
+"Scegli dai tuoi" = "Pick from yours";
+"Da un outfit visto in una foto." = "From an outfit seen in a photo.";
+"Rifatto da una foto." = "Remade from a photo.";
+"Nella foto non ho trovato un outfit: riprova con una foto in cui i vestiti si vedono bene." = "I found no outfit in the photo: try again with a photo where the clothes show well.";
+"Giacca blu scuro" = "Dark blue jacket";
+"Jeans chiari" = "Light jeans";
+"Stivaletti marroni" = "Brown boots";

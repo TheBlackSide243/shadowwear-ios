@@ -54,6 +54,8 @@ struct OutfitsView: View {
                             Label("Solo preferiti", systemImage: favoritesOnly ? "star.fill" : "star")
                         }
                     }
+                    Button { path.append(.mixer) } label: { Label("Mixer", systemImage: "shuffle") }
+                        .disabled(closet.items.isEmpty)
                     Button { composing = OutfitDraft() } label: { Label("Nuovo outfit", systemImage: "plus") }
                         .disabled(closet.items.isEmpty)
                 }

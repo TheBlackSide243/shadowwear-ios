@@ -104,14 +104,15 @@ può essere quella del server, Apple Intelligence sull'iPhone o un tuo servizio 
 - **Cosa comprare**: link dei negozi con foto e prezzo letti dalla pagina, e *Controlla i prezzi*.
 - **Statistiche**: cosa metti per tipo e colore, i più messi, quelli che ti piacciono, il costo per uso, la spesa
   mese per mese, i capi mai messi dopo due mesi e **il tuo anno** in un'immagine da condividere.
-- **Stylist** e **Selfie dell'outfit**, con l'IA.
+- **Mixer**: sopra, sotto e scarpe in tre strisce da scorrere, e l'outfit si compone davanti a te. *Mescola* ne propone uno a caso con colori che stanno bene insieme, il lucchetto tiene fermo il capo che ti piace mentre cambi il resto. Puoi aggiungere le strisce di giacca, borsa e accessorio, o un vestito al posto di sopra e sotto.
+- **Stylist**, **Selfie dell'outfit** e **Rifallo con i miei**, con l'IA: scegli la foto o lo screenshot di un outfit che ti piace e l'IA lo rifà con i capi del tuo armadio. Quello che ti manca lo metti tra le cose da comprare.
 - Gli outfit si condividono come immagine.
 
 **Server sulla NAS** (facoltativo)
 - L'armadio sincronizzato tra iPhone, iPad e il **sito da aprire sul PC**, foto comprese.
 - **L'IA del server**: il modello di visione del tuo Ollama, per tutte le funzioni IA dell'app.
 - Anche la lista di cose da comprare è sincronizzata. Il sito ha le stesse sezioni dell'app: **Oggi** con l'idea
-  del giorno e il meteo, Armadio, Outfit, Diario, **Stylist**, **Valigia**, **Da lavare**, **Cambio di stagione**,
+  del giorno e il meteo, Armadio, Outfit, Diario, **Stylist**, **Rifallo con i miei**, **Mixer**, **Valigia**, **Da lavare**, **Cambio di stagione**,
   **Pulizia dell'armadio**, **Cosa comprare** e **Statistiche**. Solo il selfie e il taglio dello sfondo restano sul telefono.
 - Sul sito gli stessi **cinque temi** dell'app (Impostazioni → Aspetto), scelti per ogni browser.
 - Il meteo del sito arriva da [Open-Meteo](https://open-meteo.com) attraverso il server, che gli manda solo il nome
@@ -240,7 +241,8 @@ right column), from the iOS simulator with drawn sample pieces.
 - **To buy**: shop links with picture and price read from the page, and *Check the prices*.
 - **Statistics**: what you wear by kind and color, the most worn, the ones you like, the cost per wear, spending
   month by month, the pieces never worn after two months and **your year** as a picture to share.
-- **Stylist** and **Outfit selfie**, with AI.
+- **Mixer**: tops, bottoms and shoes as three strips to swipe, and the outfit comes together in front of you. *Shuffle* proposes one by chance with colors that go together, the lock keeps the piece you like while you change the rest. You can add the strips of jacket, bag and accessory, or a dress instead of top and bottom.
+- **Stylist**, **Outfit selfie** and **Remake it with mine**, with AI: choose the photo or the screenshot of an outfit you like and the AI makes it again with the pieces in your closet. What you are missing goes among the things to buy.
 - Outfits can be shared as a picture.
 
 **Server on your NAS** (optional)
@@ -248,7 +250,7 @@ right column), from the iOS simulator with drawn sample pieces.
   included.
 - **The server's AI**: the vision model of your Ollama, for all the AI features of the app.
 - The list of things to buy is synced too. The site has the same sections as the app: **Today** with the idea of
-  the day and the weather, Closet, Outfits, Diary, **Stylist**, **Suitcase**, **To wash**, **Change of season**,
+  the day and the weather, Closet, Outfits, Diary, **Stylist**, **Remake it with mine**, **Mixer**, **Suitcase**, **To wash**, **Change of season**,
   **Closet clear-out**, **To buy** and **Statistics**. Only the selfie and removing the background stay on the phone.
 - On the site the same **five looks** as the app (Settings → Look), chosen per browser.
 - The site's weather comes from [Open-Meteo](https://open-meteo.com) through the server, which sends it only the

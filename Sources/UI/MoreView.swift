@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The fifth tab: the tools around the closet (stylist, suitcase, laundry, seasons, clear-out,
-/// things to buy, selfie, numbers) and the settings.
+/// The fifth tab: the tools around the closet (stylist, selfie, an outfit made again from a photo,
+/// mixer, suitcase, laundry, seasons, clear-out, things to buy, numbers) and the settings.
 struct MoreView: View {
     @Environment(Closet.self) private var closet
     @Environment(AIService.self) private var ai
@@ -10,7 +10,7 @@ struct MoreView: View {
     @State private var showSettings = false
 
     enum Tool: String, Hashable, CaseIterable {
-        case stylist, selfie, packing, laundry, season, clearOut, wishlist, stats, ai
+        case stylist, selfie, remake, mixer, packing, laundry, season, clearOut, wishlist, stats, ai
     }
 
     var body: some View {
@@ -20,8 +20,10 @@ struct MoreView: View {
                     Panel("Con l'IA", trailing: AnyView(aiBadge)) {
                         row(.stylist, "Chiedi allo stylist", "Cosa metto stasera? Cosa manca nel mio armadio?", "bubble.left.and.text.bubble.right")
                         row(.selfie, "Selfie dell'outfit", "Fatti una foto: l'IA riconosce i tuoi capi e li segna nel diario.", "person.crop.square.badge.camera")
+                        row(.remake, "Rifallo con i miei", "Un outfit visto in una foto, rifatto con i capi del tuo armadio.", "photo.on.rectangle.angled")
                     }
                     Panel("Il tuo armadio") {
+                        row(.mixer, "Mixer", "Scorri sopra, sotto e scarpe: l'outfit si compone davanti a te.", "shuffle")
                         row(.packing, "Valigia", "La lista per un viaggio, con il meteo del posto.", "suitcase")
                         row(.laundry, "Da lavare", laundryText, "washer")
                         row(.season, "Cambio di stagione", "Cosa mettere via e cosa tirare fuori.", "arrow.triangle.2.circlepath")
@@ -49,6 +51,8 @@ struct MoreView: View {
                 switch tool {
                 case .stylist: StylistChatView()
                 case .selfie: SelfieView()
+                case .remake: RemakeView()
+                case .mixer: MixerView()
                 case .packing: PackingView()
                 case .laundry: LaundryView()
                 case .season: SeasonView()

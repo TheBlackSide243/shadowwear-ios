@@ -5,6 +5,7 @@ import {
   band, clearOut, dayDistance, dayKey, idle, laundry, mentioned, packingCounts, packingLines, packingPlan,
   packingReminders, readable, recapYears, seasonOf, seasonSwap, seasonsOf, seedFor, spending, stats, suggestions,
   washEvery, wearsSinceWash, yearRecap,
+  REMAKE_LIMIT, aiObject, closestPiece, fitsKind, mixKinds, mixPieces, mixShuffle, outfitNameFor, remakeRead, seeded,
 } from '../web/logic.mjs';
 
 const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -229,4 +230,75 @@ test('the ski gear is kept apart, and goes all together on a trip to the snow', 
   assert.ok(packingReminders(snow).some(([text]) => text.startsWith('Skipass')));
   const lines = packingLines(items, { ...snow, chosen: [goggles.id, tee.id] });
   assert.deepEqual([lines[0].category, lines[0].count, lines[0].items.length], ['ski', 1, 1]);
+});
+
+test('the mixer: its strips, a shuffle that keeps what is locked, and the name of the outfit', () => {
+  assert.deepEqual(mixKinds(false), ['top', 'bottom', 'shoes']);
+  assert.deepEqual(mixKinds(true), ['dress', 'shoes']);
+  assert.deepEqual(mixKinds(false, ['bag', 'outerwear']), ['outerwear', 'top', 'bottom', 'shoes', 'bag']);
+  const old = piece(1, 'top', { created: '2026-01-01T10:00:00.000Z' });
+  const fresh = piece(2, 'top', { created: '2026-03-01T10:00:00.000Z' });
+  const away = piece(3, 'top', { stored: true });
+  assert.deepEqual(mixPieces('top', [old, away, piece(4, 'bottom'), fresh]), [fresh, old]);
+
+  const tops = [1, 2, 3, 4, 5].map((n) => piece(n, 'top', { colors: ['white'] }));
+  const bottoms = [11, 12, 13, 14].map((n) => piece(n, 'bottom', { colors: ['black'] }));
+  const shoes = [21, 22].map((n) => piece(n, 'shoes'));
+  const strips = [{ kind: 'top', pieces: tops }, { kind: 'bottom', pieces: bottoms }, { kind: 'shoes', pieces: shoes }];
+  const current = { top: tops[2].id, bottom: bottoms[0].id, shoes: shoes[0].id };
+  const random = seeded(5);
+  for (let n = 0; n < 20; n += 1) {
+    const mix = mixShuffle(strips, current, ['top'], random);
+    assert.equal(mix.top, tops[2].id);
+    assert.notDeepEqual(mix, current);
+    assert.equal(Object.keys(mix).length, 3);
+  }
+  // Colors that do not fight win over the ones that do.
+  const red = piece(31, 'top', { colors: ['red'] }), green = piece(32, 'bottom', { colors: ['green'] }), black = piece(33, 'bottom', { colors: ['black'] });
+  let calm = 0;
+  for (let n = 0; n < 30; n += 1) {
+    if (mixShuffle([{ kind: 'top', pieces: [red] }, { kind: 'bottom', pieces: [green, black] }], {}, [], random).bottom === black.id) calm += 1;
+  }
+  assert.ok(calm > 25);
+  // One piece only, locked: there is nothing else to make.
+  assert.deepEqual(mixShuffle([{ kind: 'top', pieces: [red] }], { top: red.id }, ['top'], random), { top: red.id });
+  assert.equal(outfitNameFor([shoes[0], tops[0], bottoms[0]], (i) => i.name), 'top 1 + bottom 11');
+});
+
+test('an outfit seen in a photo is made again with the closet', () => {
+  const jacket = piece(1, 'outerwear', { name: 'Giacca blu', colors: ['navy'] });
+  const shirt = piece(2, 'top', { name: 'Camicia di lino', colors: ['white'] });
+  const jeans = piece(3, 'bottom', { name: 'Jeans dritti', colors: ['blue'] });
+  const sneakers = piece(4, 'shoes', { name: 'Sneakers bianche', colors: ['white'] });
+  const list = [jacket, shirt, jeans, sneakers];
+  const answer = aiObject('Here it is:\n```json\n' + JSON.stringify({ pieces: [
+    { what: 'Giacca blu scuro', category: 'outerwear', colors: ['navy'], match: 1 },
+    // The number as text, and a piece of the wrong kind proposed.
+    { what: 'Maglietta bianca', category: 'top', colors: ['White', 'nonsense'], match: '3' },
+    // Nothing proposed: the site finds the jeans by itself.
+    { what: 'Jeans chiari', category: 'bottom', colors: ['blue'], match: 0 },
+    { what: 'Stivaletti marroni', category: 'shoes', colors: ['brown'], match: 0 },
+    // The same number twice, and a number that is not in the list.
+    { what: 'Cappotto blu', category: 'outerwear', colors: ['navy'], match: 1 },
+    { what: 'Cintura nera', category: 'whatever', colors: ['black'], match: 40 },
+  ] }) + '\n```');
+  const pieces = remakeRead(answer, list, list);
+  assert.deepEqual(pieces.map((p) => p.match), [jacket.id, shirt.id, jeans.id, null, null, null]);
+  assert.deepEqual(pieces[1].colors, ['white']);
+  assert.equal(pieces[5].category, 'other');
+  assert.equal(aiObject('no json here'), null);
+  assert.deepEqual(remakeRead(null, [], []), []);
+  assert.equal(remakeRead({ pieces: Array.from({ length: 20 }, (_, n) => ({ what: `Capo ${n}`, category: 'top' })) }, [], []).length, REMAKE_LIMIT);
+
+  // The closest piece: the same kind, then a close color and the words of the name.
+  const navy = piece(11, 'top', { name: 'Maglione blu', colors: ['navy'] });
+  const red = piece(12, 'top', { name: 'Maglione rosso', colors: ['red'] });
+  const away = piece(13, 'top', { name: 'Maglione azzurro', colors: ['lightblue'], stored: true });
+  const trousers = piece(14, 'bottom', { name: 'Pantaloni azzurri', colors: ['lightblue'] });
+  const closet = [red, navy, away, trousers];
+  const seen = { what: 'Maglione azzurro', category: 'top', colors: ['lightblue'] };
+  assert.equal(closestPiece(seen, closet), navy);
+  assert.equal(closestPiece(seen, closet, new Set([navy.id.toUpperCase()])), null);
+  assert.equal(closestPiece({ what: 'Polo', category: 'top', colors: ['lightblue'] }, closet), null);
+  assert.ok(fitsKind('top', 'other') && fitsKind('top', 'outerwear') && !fitsKind('top', 'bottom'));
 });

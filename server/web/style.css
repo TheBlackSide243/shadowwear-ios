@@ -528,3 +528,59 @@ canvas.recap { width: 100%; height: auto; border: 1px solid var(--line); border-
 .grid.picker .collage { aspect-ratio: 1 / 1.18; }
 .tickbox.mark { position: absolute; top: 8px; left: 8px; background: color-mix(in srgb, var(--bg) 70%, transparent); border-color: var(--text); }
 .tickbox.mark.on { background: var(--accent); border-color: var(--accent); }
+
+/* The mixer: a strip for each kind of piece, the one in the middle lit and the others dimmed. */
+.mixer { display: flex; flex-direction: column; gap: 10px; max-width: 860px; }
+.strip { position: relative; background: var(--stage); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.strip.locked { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.strip .reel {
+  --slot: clamp(120px, 24vw, 180px);
+  display: flex; height: clamp(132px, 21vh, 220px); overflow-x: auto; overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory; scrollbar-width: none; padding: 0 calc(50% - var(--slot) / 2);
+}
+.strip .reel::-webkit-scrollbar { display: none; }
+.strip.locked .reel { overflow-x: hidden; }
+.strip .slot {
+  flex: none; width: var(--slot); height: 100%; padding: 12px 8px 28px; border: 0; background: none; cursor: pointer;
+  scroll-snap-align: center; display: grid; place-items: center; color: var(--sub); font-size: 11px;
+  opacity: 0.32; transform: scale(0.7); transition: opacity 0.2s ease, transform 0.2s ease;
+}
+.strip .slot.on { opacity: 1; transform: none; cursor: default; }
+.strip .slot img { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+.strip .slot img.cut { filter: var(--shadow-piece); }
+.strip .slot:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; border-radius: var(--radius-xs); }
+.strip .lock { position: absolute; top: 10px; left: 10px; z-index: 1; }
+.strip .lock.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.strip .arrow { position: absolute; top: 50%; z-index: 1; transform: translateY(-50%); }
+.strip .arrow.prev { left: 10px; }
+.strip .arrow.next { right: 10px; }
+.strip .arrow:disabled { opacity: 0.3; cursor: default; }
+.strip-name { position: absolute; left: 56px; right: 56px; bottom: 8px; text-align: center; font-size: 12px; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .strip .slot { transition: none; } }
+
+/* An outfit seen in a photo: where the photo goes, the photo beside the outfit made again, and its pieces. */
+.remake { display: flex; flex-direction: column; gap: 16px; max-width: 860px; }
+.remake .page-head { margin-bottom: 4px; }
+.drop { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 28px 20px; text-align: center; border: 1px dashed var(--line); border-radius: var(--radius); background: var(--card); }
+.drop.over { border-color: var(--accent); background: var(--deep); }
+.drop p { margin: 0; max-width: 520px; }
+.drop .big { width: 64px; height: 64px; border-radius: var(--radius); display: grid; place-items: center; background: var(--deep); border: 1px solid var(--accent-line); color: var(--accent); }
+.drop .big svg.i { width: 28px; height: 28px; }
+.drop .row.center { margin: 0; justify-content: center; }
+.look-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; max-width: 560px; }
+.look-pair figure { margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.look-pair .collage { grid-template-rows: minmax(0, 1fr); min-height: 0; overflow: hidden; }
+.look-pair figcaption { text-align: center; font-size: 12px; color: var(--sub); }
+.look-photo { aspect-ratio: 1 / 1.18; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: var(--deep); }
+.look-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.look-photo.alone { max-width: 274px; }
+.look-row { display: flex; flex-direction: column; gap: 4px; padding-top: 12px; border-top: 1px solid var(--line); }
+.section-head + .look-row { padding-top: 0; border-top: 0; }
+.piece-line.missing { padding: 6px 0; flex-wrap: wrap; }
+.piece-line.missing .thumb { width: 48px; height: 56px; flex: none; border: 1px dashed var(--line); border-radius: var(--radius-xs); display: grid; place-items: center; color: var(--sub); }
+.piece-line.missing .name { flex: 1; min-width: 90px; font-size: 14px; font-weight: 500; }
+@media (max-width: 700px) {
+  .strip .arrow { display: none; }
+  .look-row .piece-line { flex-wrap: wrap; }
+  .look-row .piece-line .piece-row { flex-basis: 100%; }
+}

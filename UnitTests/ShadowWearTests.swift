@@ -1008,3 +1008,117 @@ final class LookTests: XCTestCase {
         XCTAssertEqual(Palette.named("carta").id, "carta")
     }
 }
+
+final class MixerTests: XCTestCase {
+    private func piece(_ name: String, _ category: ShadowWear.Category, _ color: String, daysAgo: Double = 0) -> Item {
+        var item = Item(name: name, category: category, colors: [color])
+        item.created = Date().addingTimeInterval(-daysAgo * 86_400)
+        return item
+    }
+
+    func testTheStripsAreTopBottomAndShoesUnlessADressOrMoreIsAsked() {
+        XCTAssertEqual(Mixer.kinds(dress: false, extras: []), [.top, .bottom, .shoes])
+        XCTAssertEqual(Mixer.kinds(dress: true, extras: []), [.dress, .shoes])
+        XCTAssertEqual(Mixer.kinds(dress: false, extras: [.outerwear, .bag]), [.outerwear, .top, .bottom, .shoes, .bag])
+    }
+
+    func testAStripHasThePiecesOfItsKindNewestFirstWithoutTheOnesPutAway() {
+        let old = piece("Maglia", .top, "white", daysAgo: 9)
+        let new = piece("Felpa", .top, "grey")
+        var away = piece("Maglione", .top, "green", daysAgo: 3)
+        away.stored = true
+        let jeans = piece("Jeans", .bottom, "blue")
+        XCTAssertEqual(Mixer.pieces(.top, in: [old, away, jeans, new]).map(\.id), [new.id, old.id])
+    }
+
+    func testShufflingKeepsTheLockedStripAndChangesTheOutfit() {
+        let tops = (0..<5).map { piece("Maglia \($0)", .top, "white", daysAgo: Double($0)) }
+        let bottoms = (0..<5).map { piece("Pantaloni \($0)", .bottom, "black", daysAgo: Double($0)) }
+        let shoes = (0..<3).map { piece("Scarpe \($0)", .shoes, "white", daysAgo: Double($0)) }
+        let current = [tops[0].category: tops[2].id, bottoms[0].category: bottoms[0].id, shoes[0].category: shoes[0].id]
+        var random = SeededRandom(seed: 3)
+        for _ in 0..<20 {
+            let mix = Mixer.shuffle([(tops[0].category, tops), (bottoms[0].category, bottoms), (shoes[0].category, shoes)],
+                                    current: current, locked: [tops[0].category], using: &random)
+            XCTAssertEqual(mix[tops[0].category], tops[2].id)
+            XCTAssertNotEqual(mix, current)
+            XCTAssertEqual(mix.count, 3)
+        }
+    }
+
+    func testShufflingPrefersColorsThatDoNotFight() {
+        let red = piece("Maglia rossa", .top, "red")
+        let green = piece("Pantaloni verdi", .bottom, "green")
+        let black = piece("Pantaloni neri", .bottom, "black")
+        var random = SeededRandom(seed: 11)
+        var calm = 0
+        for _ in 0..<30 {
+            let mix = Mixer.shuffle([(red.category, [red]), (green.category, [green, black])], current: [:], locked: [], using: &random)
+            if mix[green.category] == black.id { calm += 1 }
+        }
+        // By chance alone it would be about half of the times.
+        XCTAssertGreaterThan(calm, 25)
+    }
+
+    func testAnOutfitTakesItsNameFromWhatIsWornAboveAndBelow() {
+        let tee = piece("Maglietta nera", .top, "black")
+        let jeans = piece("Jeans", .bottom, "blue")
+        let shoes = piece("Sneakers", .shoes, "white")
+        XCTAssertEqual(Outfit.name(for: [shoes, tee, jeans]), "Maglietta nera + Jeans")
+    }
+}
+
+final class RemakeTests: XCTestCase {
+    private func piece(_ name: String, _ category: ShadowWear.Category, _ colors: [String]) -> Item {
+        Item(name: name, category: category, colors: colors)
+    }
+
+    func testTheAnswerOfTheAIBecomesPiecesWithTheirMatches() {
+        let jacket = piece("Giacca blu", .outerwear, ["navy"])
+        let shirt = piece("Camicia di lino", .top, ["white"])
+        let jeans = piece("Jeans dritti", .bottom, ["blue"])
+        let sneakers = piece("Sneakers bianche", .shoes, ["white"])
+        let list = [jacket, shirt, jeans, sneakers]
+        let answer: [String: Any] = ["pieces": [
+            ["what": "Giacca blu scuro", "category": "outerwear", "colors": ["navy"], "match": 1],
+            // The number as text, the color in Italian, and a piece of the wrong kind proposed.
+            ["what": "Maglietta bianca", "category": "top", "colors": ["bianca"], "match": "3"],
+            // Nothing proposed: the app finds the jeans by itself.
+            ["what": "Jeans chiari", "category": "bottom", "colors": ["blue"], "match": 0],
+            ["what": "Stivaletti marroni", "category": "shoes", "colors": ["brown"], "match": 0],
+            // The same number twice, and a number that is not in the list.
+            ["what": "Cappotto blu", "category": "outerwear", "colors": ["navy"], "match": 1],
+            ["what": "Cintura nera", "category": "accessory", "colors": ["black"], "match": 40],
+        ]]
+        let pieces = Remake.read(answer, list: list, items: list)
+        XCTAssertEqual(pieces.map(\.what), ["Giacca blu scuro", "Maglietta bianca", "Jeans chiari", "Stivaletti marroni", "Cappotto blu", "Cintura nera"])
+        XCTAssertEqual(pieces.map(\.match), [jacket.id, shirt.id, jeans.id, nil, nil, nil])
+        XCTAssertEqual(pieces[1].colors, ["white"])
+    }
+
+    func testNoMoreThanAFewPiecesAndNothingFromAnEmptyAnswer() {
+        XCTAssertTrue(Remake.read([:], list: [], items: []).isEmpty)
+        XCTAssertTrue(Remake.read(["pieces": "none"], list: [], items: []).isEmpty)
+        let many: [String: Any] = ["pieces": (0..<20).map { ["what": "Capo \($0)", "category": "top"] }]
+        XCTAssertEqual(Remake.read(many, list: [], items: []).count, Remake.limit)
+    }
+
+    func testTheClosestPieceIsOfTheSameKindAndOfACloseColor() {
+        let navy = piece("Maglione blu", .top, ["navy"])
+        let red = piece("Maglione rosso", .top, ["red"])
+        var away = piece("Maglione azzurro", .top, ["lightblue"])
+        away.stored = true
+        let trousers = piece("Pantaloni azzurri", .bottom, ["lightblue"])
+        let items = [red, navy, away, trousers]
+        let seen = LookPiece(what: "Maglione azzurro", category: red.category, colors: ["lightblue"])
+        // The same word and a color of the same family: the navy one, not the red, not the one put away.
+        XCTAssertEqual(Remake.closest(to: seen, in: items)?.id, navy.id)
+        XCTAssertNil(Remake.closest(to: seen, in: items, taken: [navy.id]))
+        // A color alone that only looks alike is not enough.
+        let plain = LookPiece(what: "Polo", category: red.category, colors: ["lightblue"])
+        XCTAssertNil(Remake.closest(to: plain, in: items))
+        XCTAssertTrue(Remake.fits(navy.category, .other))
+        XCTAssertTrue(Remake.fits(navy.category, .outerwear))
+        XCTAssertFalse(Remake.fits(navy.category, trousers.category))
+    }
+}

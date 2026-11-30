@@ -8,6 +8,7 @@ enum AppTab: Hashable {
 enum AppRoute: Hashable {
     case outfit(Outfit.ID)
     case item(Item.ID)
+    case mixer
 }
 
 extension View {
@@ -17,6 +18,7 @@ extension View {
             switch route {
             case .outfit(let id): OutfitDetailView(id: id)
             case .item(let id): ItemDetailView(id: id)
+            case .mixer: MixerView()
             }
         }
     }

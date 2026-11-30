@@ -319,6 +319,8 @@ struct PiecePicker: View {
     @Environment(Closet.self) private var closet
     @Environment(\.dismiss) private var dismiss
     var exclude: Set<Item.ID> = []
+    /// Only the pieces of this kind, when one is asked for.
+    var only: Category?
     let pick: (Item.ID) -> Void
     @State private var query = ""
 
@@ -326,7 +328,7 @@ struct PiecePicker: View {
         NavigationStack {
             ScrollView {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 110), spacing: 10)], spacing: 10) {
-                    ForEach(closet.items.filter { !exclude.contains($0.id) && $0.matches(query) }) { item in
+                    ForEach(closet.items.filter { !exclude.contains($0.id) && (only == nil || $0.category == only) && $0.matches(query) }) { item in
                         Button {
                             pick(item.id)
                             dismiss()
