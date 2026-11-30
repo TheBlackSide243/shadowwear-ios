@@ -300,12 +300,14 @@ private struct MixerStrip: View {
     }
 }
 
-/// Stops the strip on a piece: its position is always a whole number of pieces.
+/// Stops the strip on a piece when a finger lets it go: its position is always a whole number of
+/// pieces. When the strip is sent to a piece instead, the target is that piece with an anchor, and
+/// it is left as it is (rounding it would carry the strip past the piece).
 private struct PieceSnap: ScrollTargetBehavior {
     let step: CGFloat
 
     func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
-        guard step > 0 else { return }
+        guard step > 0, target.anchor == nil else { return }
         target.rect.origin.x = (target.rect.origin.x / step).rounded() * step
     }
 }
