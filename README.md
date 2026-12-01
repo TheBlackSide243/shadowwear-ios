@@ -105,7 +105,7 @@ può essere quella del server, Apple Intelligence sull'iPhone o un tuo servizio 
 - **Statistiche**: cosa metti per tipo e colore, i più messi, quelli che ti piacciono, il costo per uso, la spesa
   mese per mese, i capi mai messi dopo due mesi e **il tuo anno** in un'immagine da condividere.
 - **Mixer**: sopra, sotto e scarpe in tre strisce da scorrere, e l'outfit si compone davanti a te. *Mescola* ne propone uno a caso con colori che stanno bene insieme, il lucchetto tiene fermo il capo che ti piace mentre cambi il resto. Puoi aggiungere le strisce di giacca, borsa e accessorio, o un vestito al posto di sopra e sotto.
-- **Stylist**, con l'IA: scrivi dove vai o cosa devi fare (*Stasera ho una cena elegante*), anche dalla schermata Oggi, e ti prepara l'outfit con i tuoi capi, il meteo e l'ora. L'outfit lo vedi composto: *Lo metto oggi*, *Salva come outfit* o *Un'altra*.
+- **Stylist**, con l'IA: scrivi dove vai o cosa devi fare (*Stasera ho una cena elegante*), anche dalla schermata Oggi, e ti prepara l'outfit con i tuoi capi, il meteo e l'ora. L'outfit lo vedi composto: *Lo metto oggi*, *Salva* o *Un'altra*.
 - **Selfie dell'outfit** e **Rifallo con i miei**, con l'IA: scegli la foto o lo screenshot di un outfit che ti piace e l'IA lo rifà con i capi del tuo armadio. Quello che ti manca lo metti tra le cose da comprare.
 - Gli outfit si condividono come immagine.
 
@@ -243,7 +243,7 @@ right column), from the iOS simulator with drawn sample pieces.
 - **Statistics**: what you wear by kind and color, the most worn, the ones you like, the cost per wear, spending
   month by month, the pieces never worn after two months and **your year** as a picture to share.
 - **Mixer**: tops, bottoms and shoes as three strips to swipe, and the outfit comes together in front of you. *Shuffle* proposes one by chance with colors that go together, the lock keeps the piece you like while you change the rest. You can add the strips of jacket, bag and accessory, or a dress instead of top and bottom.
-- **Stylist**, with AI: write where you are going or what you have to do (*I have a smart dinner tonight*), from the Today screen too, and it puts the outfit together from your pieces, the weather and the hour. You see the outfit put together: *I'll wear it today*, *Save as an outfit* or *Another*.
+- **Stylist**, with AI: write where you are going or what you have to do (*I have a smart dinner tonight*), from the Today screen too, and it puts the outfit together from your pieces, the weather and the hour. You see the outfit put together: *I'll wear it today*, *Save* or *Another*.
 - **Outfit selfie** and **Remake it with mine**, with AI: choose the photo or the screenshot of an outfit you like and the AI makes it again with the pieces in your closet. What you are missing goes among the things to buy.
 - Outfits can be shared as a picture.
 
