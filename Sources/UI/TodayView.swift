@@ -4,6 +4,7 @@ import SwiftUI
 struct TodayView: View {
     @Environment(Closet.self) private var closet
     @Environment(WeatherService.self) private var weather
+    @Environment(AIService.self) private var ai
     @Environment(\.horizontalSizeClass) private var width
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let goToCloset: () -> Void
@@ -15,6 +16,8 @@ struct TodayView: View {
     @State private var choosingPlace = false
     @State private var saving: OutfitDraft?
     @State private var path: [AppRoute] = []
+    /// Where the person is going, as they are writing it for the stylist.
+    @State private var plan = ""
 
     private var today: String { Day.key(Date()) }
 
@@ -47,6 +50,7 @@ struct TodayView: View {
                                 day
                                 WeatherCard(choosePlace: { choosingPlace = true })
                                 wornToday
+                                occasion
                                 laundryHint
                             }
                             .frame(maxWidth: 420)
@@ -57,11 +61,13 @@ struct TodayView: View {
                         WeatherCard(choosePlace: { choosingPlace = true })
                         wornToday
                         idea
+                        occasion
                         laundryHint
                     }
                 }
                 .padding(16)
             }
+            .scrollDismissesKeyboard(.interactively)
             .refreshable { await weather.refresh(force: true) }
             .sensoryFeedback(.success, trigger: closet.wears.count)
             .sensoryFeedback(.selection, trigger: index)
@@ -92,6 +98,38 @@ struct TodayView: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
+    }
+
+    /// "Stasera ho una cena elegante": a line for the stylist, who answers with the outfit. Only
+    /// with an AI that writes and something in the closet: without, there is nothing to ask.
+    @ViewBuilder private var occasion: some View {
+        if ai.canTalk, !closet.items.isEmpty {
+            let question = plan.trimmingCharacters(in: .whitespacesAndNewlines)
+            Panel("Hai un impegno?") {
+                Text("Scrivi dove vai o cosa devi fare: lo stylist ti prepara l'outfit con i tuoi capi.").prose()
+                    .font(.subheadline).foregroundStyle(Theme.sub)
+                HStack(alignment: .bottom, spacing: 10) {
+                    TextField("Stasera ho una cena elegante…", text: $plan, axis: .vertical)
+                        .lineLimit(1...3)
+                        .submitLabel(.send)
+                        .padding(.horizontal, 12).padding(.vertical, 10)
+                        .background(Theme.deep, in: Theme.round)
+                        .overlay(Theme.round.strokeBorder(Theme.line, lineWidth: 1))
+                    Button {
+                        path.append(.stylist(question))
+                        plan = ""
+                    } label: {
+                        Image(systemName: "arrow.up").font(.headline)
+                            .frame(width: 38, height: 38)
+                            .background(Theme.accent, in: Circle())
+                            .foregroundStyle(Theme.onAccent)
+                    }
+                    .disabled(question.isEmpty)
+                    .opacity(question.isEmpty ? 0.5 : 1)
+                    .accessibilityLabel(Text("Chiedi allo stylist"))
+                }
+            }
+        }
     }
 
     /// To the next idea or back to the one before; after the last one, a new round of ideas.

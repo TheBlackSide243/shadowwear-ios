@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   apart, showsKind,
-  band, clearOut, dayDistance, dayKey, idle, laundry, mentioned, packingCounts, packingLines, packingPlan,
-  packingReminders, readable, recapYears, seasonOf, seasonSwap, seasonsOf, seedFor, spending, stats, suggestions,
+  band, clearOut, dayDistance, dayKey, idle, laundry, mentioned, outfitLine, packingCounts, packingLines, packingPlan,
+  packingReminders, readable, recapYears, seasonOf, seasonSwap, seasonsOf, seedFor, spending, stats, stylistAnswer, suggestions,
   washEvery, wearsSinceWash, yearRecap,
   REMAKE_LIMIT, aiObject, closestPiece, fitsKind, mixKinds, mixPieces, mixShuffle, outfitNameFor, remakeRead, seeded,
 } from '../web/logic.mjs';
@@ -122,6 +122,32 @@ test('the stylist: the pieces it names by number', () => {
   const text = 'Metti la camicia bianca [1] con [2] e [9].';
   assert.deepEqual(mentioned(text, items).map((i) => i.id), [items[0].id, items[1].id]);
   assert.equal(readable(text, items, (i) => i.name), 'Metti la camicia bianca con (Jeans) e [9].');
+});
+
+test('the stylist: the outfit it proposes, from its last line or from the pieces it names', () => {
+  // 1 shirt, 2 jeans, 3 loafers, 4 trousers, 5 coat, 6 T-shirt, 7 dress.
+  const list = [piece(1, 'top', { name: 'Camicia' }), piece(2, 'bottom', { name: 'Jeans' }), piece(3, 'shoes', { name: 'Mocassini' }),
+    piece(4, 'bottom', { name: 'Pantaloni neri' }), piece(5, 'outerwear', { name: 'Cappotto' }), piece(6, 'top', { name: 'T-shirt' }),
+    piece(7, 'dress', { name: 'Vestito' })];
+  const names = (answer) => stylistAnswer(answer, list).outfit.map((i) => i.name);
+  const answer = stylistAnswer('Per la cena metti [1] con [4]: elegante senza esagerare.\nOUTFIT: [1] [4] [3] [5]', list);
+  assert.equal(answer.text, 'Per la cena metti [1] con [4]: elegante senza esagerare.');
+  assert.deepEqual(answer.outfit.map((i) => i.name), ['Camicia', 'Pantaloni neri', 'Mocassini', 'Cappotto']);
+  // Written the way small models write it: bold, without brackets, a number twice, one that is not there.
+  const loose = stylistAnswer('Ecco qui.\r\n**Outfit:** 1, 4, 4, 99 e 3', list);
+  assert.equal(loose.text, 'Ecco qui.');
+  assert.deepEqual(loose.outfit.map((i) => i.name), ['Camicia', 'Pantaloni neri', 'Mocassini']);
+  // One piece is not an outfit; the line goes away all the same.
+  assert.deepEqual(stylistAnswer('Ti manca una giacca.\nOUTFIT: [1]', list), { text: 'Ti manca una giacca.', outfit: [] });
+  // A sentence about outfits is not the line.
+  assert.equal(outfitLine('Outfit del genere stanno bene con [3].'), null);
+  // Without the line: a top, a bottom and shoes named in the answer are the outfit.
+  assert.deepEqual(names('Metti [6] con [2] e [3].'), ['T-shirt', 'Jeans', 'Mocassini']);
+  assert.deepEqual(names('Stasera [7] con [5].'), ['Vestito', 'Cappotto']);
+  // Two pairs of trousers are a choice, three tops a list: nothing to wear as it is.
+  assert.deepEqual(names('Metti [1] con [2], oppure con [4].'), []);
+  assert.deepEqual(names('Con [2] stanno bene [1] e [6], non [7].'), []);
+  assert.deepEqual(names('Ti manca una giacca leggera.'), []);
 });
 
 test('the numbers: what is worn, the colors, the cost per wear', () => {

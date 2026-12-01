@@ -459,6 +459,18 @@ final class AIService {
         }
     }
 
+    /// How the stylist answers when the person says where they are going: one outfit, and a last
+    /// line with its pieces that the app turns into an outfit to wear or to save (see Advice).
+    static let outfitRule = """
+    When the person says where they are going or what they have to do (a dinner, work, a date, a trip), propose one complete outfit for it from the closet: fit for the occasion, the weather and the hour, and say why in a sentence or two. Whenever you propose an outfit to wear, end the answer with one last line that lists its pieces, exactly in this form: OUTFIT: [3] [7] [12] (a top and a bottom, or a dress; shoes; a jacket, a bag or accessories when they help). Leave that line out when you are not proposing an outfit.
+    """
+
+    /// The hour as the AI reads it: 19:05.
+    static func clock(_ date: Date) -> String {
+        let parts = Calendar.current.dateComponents([.hour, .minute], from: date)
+        return String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)
+    }
+
     /// One answer of the stylist chat: the closet, the weather and what was said so far.
     func stylist(_ history: [ChatMessage], items: [Item], wears: [Wear], conditions: Conditions?) async throws -> String {
         // Apple's model reads about 4000 words in all: a shorter list there.
@@ -469,11 +481,12 @@ final class AIService {
         let weather = conditions.map { "Today: \(Int($0.low))-\(Int($0.high)) °C, rain \($0.rain)%." } ?? "The weather is not known."
         let system = """
         You are the personal stylist inside the ShadowWear app. You know the person's closet (the numbered list) and suggest what to wear, what goes with what, what is missing, how to care for the clothes. When you mention a piece of the closet, write its number in square brackets, e.g. [3]. Be concise and practical, no more than about 120 words. \(languageRule)
+        \(Self.outfitRule)
         The closet:
         \(Self.catalogue(list, limit: limit))
         \(weather)
         Last worn (number: day): \(recent.joined(separator: ", "))
-        Today is \(Day.key(Date())).
+        Today is \(Day.key(Date())), and it is \(Self.clock(Date())) now.
         """
         let talk = history.suffix(10).map { ($0.fromUser ? "Person: " : "Stylist: ") + $0.text }.joined(separator: "\n")
         return try await ask(system: system, prompt: talk + "\nStylist:")

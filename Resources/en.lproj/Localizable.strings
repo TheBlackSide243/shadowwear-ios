@@ -499,7 +499,13 @@
 "Un outfit per una cena elegante" = "An outfit for a smart dinner";
 "Lo stylist ha bisogno dell'IA: accendila in Strumenti → Intelligenza artificiale." = "The stylist needs AI: turn it on in Tools → Artificial intelligence.";
 "Imposta l'IA" = "Set up the AI";
-"Chiedi qualcosa sul tuo armadio: lo stylist conosce i tuoi capi, il meteo di oggi e cosa hai messo di recente." = "Ask something about your closet: the stylist knows your pieces, today's weather and what you wore lately.";
+"Scrivi dove vai o cosa devi fare, e lo stylist ti prepara l'outfit con i tuoi capi. Conosce il tuo armadio, il meteo di oggi e cosa hai messo di recente." = "Write where you are going or what you have to do, and the stylist puts the outfit together from your pieces. It knows your closet, today's weather and what you wore lately.";
+"Fammi un'altra proposta, diversa." = "Give me another one, different.";
+"Un'altra" = "Another";
+"Dallo stylist: %@" = "From the stylist: %@";
+"Hai un impegno?" = "Going somewhere?";
+"Scrivi dove vai o cosa devi fare: lo stylist ti prepara l'outfit con i tuoi capi." = "Write where you are going or what you have to do: the stylist puts the outfit together from your pieces.";
+"Stasera ho una cena elegante…" = "I have a smart dinner tonight…";
 "Lo stylist ci pensa…" = "The stylist is thinking…";
 "Nuova conversazione" = "New conversation";
 "Scrivi allo stylist…" = "Write to the stylist…";
