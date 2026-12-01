@@ -9,7 +9,7 @@ enum AppRoute: Hashable {
     case outfit(Outfit.ID)
     case item(Item.ID)
     case mixer
-    /// The stylist, with a question already asked.
+    /// The stylist, with a question already asked (or none, when it is empty).
     case stylist(String)
 }
 

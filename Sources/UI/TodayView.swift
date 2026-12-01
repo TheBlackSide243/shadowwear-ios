@@ -75,6 +75,16 @@ struct TodayView: View {
             .navigationTitle("Oggi")
             .navigationBarTitleDisplayMode(.inline)
             .sideMenuButton()
+            .toolbar {
+                // The stylist one tap away, when there is an AI that writes.
+                if ai.canTalk {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button { path.append(.stylist("")) } label: {
+                            Label("Chiedi allo stylist", systemImage: "bubble.left.and.text.bubble.right")
+                        }
+                    }
+                }
+            }
             .appDestinations()
         }
         .sheet(isPresented: $choosingPlace) { PlacePicker() }

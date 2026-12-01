@@ -4,7 +4,8 @@ import SwiftUI
 /// Say where you are going ("stasera ho una cena elegante") and the outfit it proposes shows up
 /// under its answer, to wear today or to save; the other pieces it names are there to open.
 struct StylistChatView: View {
-    /// A question asked somewhere else (the Today screen): sent as soon as the chat opens.
+    /// A question asked somewhere else (the Today screen): sent as soon as the chat opens. Empty
+    /// or nil: the chat opens with nothing asked.
     var question: String?
     @Environment(Closet.self) private var closet
     @Environment(WeatherService.self) private var weather
@@ -93,7 +94,7 @@ struct StylistChatView: View {
         }
         .sensoryFeedback(.success, trigger: worn.count + saved.count)
         .task {
-            guard let question, !asked, ai.canTalk else { return }
+            guard let question, !question.isEmpty, !asked, ai.canTalk else { return }
             asked = true
             send(question)
         }
@@ -189,7 +190,7 @@ struct StylistChatView: View {
         HStack(spacing: 10) {
             let kept = saved.contains(message.id)
             Button { save(outfit, of: message) } label: {
-                Label(LocalizedStringKey(kept ? "Salvato" : "Salva come outfit"), systemImage: kept ? "checkmark" : "square.and.arrow.down")
+                Label(LocalizedStringKey(kept ? "Salvato" : "Salva"), systemImage: kept ? "checkmark" : "square.and.arrow.down")
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(SecondaryButtonStyle())
