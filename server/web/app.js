@@ -7,7 +7,7 @@ import {
   SEASONS, addDays, band, clearOut, conditionsOf, dayKey, fromKey, idle, lastWorn, laundry, mentioned, packingLines,
   packingPlan, packingReminders, rainy, readable, recapYears, seasonSwap, seasonsOf, seedFor, spending, stats, suggestions,
   up, warmthOf, yearRecap,
-  MIX_EXTRAS, REMAKE_LIMIT, aiObject, mixKinds, mixPieces, mixShuffle, outfitNameFor, remakeRead, wearable,
+  MIX_EXTRAS, REMAKE_LIMIT, aiObject, mixKinds, mixPieces, mixShuffle, outfitNameFor, remakeRead, stylistAnswer, wearable,
 } from './logic.mjs';
 
 const IT = (navigator.language || 'it').toLowerCase().startsWith('it');
@@ -190,7 +190,12 @@ const EN = {
   "Chiedi cosa mettere, cosa sta bene insieme, cosa manca.": "Ask what to wear, what goes together, what is missing.",
   "Lo stylist ha bisogno dell'IA": "The stylist needs the AI", "Scegli l'indirizzo di Ollama e un modello nelle impostazioni del sito.": "Choose the Ollama address and a model in the site settings.",
   "Imposta l'IA": "Set up the AI", "Scrivi allo stylist…": "Write to the stylist…", "Invia": "Send", "Lo stylist ci pensa…": "The stylist is thinking…",
-  "Conosce i tuoi capi, il meteo di oggi e cosa hai messo di recente.": "It knows your pieces, today's weather and what you wore lately.", "Nuova conversazione": "New conversation",
+  "Hai un impegno?": "Going somewhere?", "Stasera ho una cena elegante…": "I have a smart dinner tonight…",
+  "Dove vai o cosa devi fare": "Where you are going or what you have to do", "Chiedi allo stylist": "Ask the stylist",
+  "Scrivi dove vai o cosa devi fare: lo stylist ti prepara l'outfit con i tuoi capi.": "Write where you are going or what you have to do: the stylist puts the outfit together from your pieces.",
+  "Scrivi dove vai o cosa devi fare: ti prepara l'outfit con i tuoi capi. Conosce il meteo di oggi e cosa hai messo di recente.": "Write where you are going or what you have to do: it puts the outfit together from your pieces. It knows today's weather and what you wore lately.",
+  "Fammi un'altra proposta, diversa.": "Give me another one, different.", "Un'altra": "Another", "Dallo stylist:": "From the stylist:",
+  "Nuova conversazione": "New conversation",
   "Cosa mi metto oggi?": "What do I wear today?", "Cosa sta bene con i jeans?": "What goes with jeans?", "Cosa manca nel mio armadio?": "What is missing in my closet?", "Un outfit per una cena elegante": "An outfit for a smart dinner",
   "I capi da portare in viaggio, scelti dal tuo armadio.": "The pieces to take on a trip, chosen from your closet.", "Prepara la valigia": "Pack your suitcase",
   "Dimmi dove vai, quando e per quanto: guardo il meteo del posto e scelgo i capi dal tuo armadio. Poi li spunti mentre li metti in valigia.": "Tell me where you go, when and for how long: I look at the weather there and choose the pieces from your closet. Then you tick them as they go in.",
@@ -321,7 +326,7 @@ const state = {
   // Today: the town and its weather, and which idea is shown.
   place: kept('sw-place'), forecast: null, weatherError: '', idea: 0,
   // The stylist's conversation, until the page is closed.
-  chat: [], draft: '', thinking: false, chatError: '',
+  chat: [], draft: '', thinking: false, chatError: '', plan: '',
   // The suitcase (one trip, in this browser), the clear-out and the year looked back on.
   trip: kept('sw-trip'), tipsBusy: false, tipsError: '', months: 6, year: null,
   // The mixer: what is in the middle of each strip and which strips are locked, until the page is closed.
@@ -1413,9 +1418,39 @@ function todayView() {
       ideaCard(ideas),
       h('div', { class: 'stack' },
         weatherCard(),
+        aiReady() && state.items.length ? occasionCard() : null,
         worn.length ? section('calendar', t('Oggi hai messo'), null, worn.map(wearRow)) : null,
         toWash ? section('drop', `${t('Da lavare')}: ${toWash}`, t('Capi messi abbastanza volte dall\'ultimo lavaggio.'),
           h('div', {}, h('button', { class: 'btn small', onclick: () => go('laundry') }, t('Vedi cosa lavare')))) : null)));
+}
+
+/** "Stasera ho una cena elegante": a line for the stylist, who answers with the outfit. */
+function occasionCard() {
+  const input = h('textarea', { rows: '1', placeholder: t('Stasera ho una cena elegante…'), 'aria-label': t('Dove vai o cosa devi fare') });
+  input.value = state.plan ?? '';
+  input.addEventListener('input', () => { state.plan = input.value; });
+  const ask = () => {
+    const text = input.value.trim();
+    if (!text) return;
+    state.plan = '';
+    if (state.thinking) {
+      // The stylist is busy with another question: this one waits in its box.
+      state.draft = text;
+      go('stylist');
+      return;
+    }
+    state.chat = [];
+    state.chatError = '';
+    go('stylist');
+    askStylist(text);
+  };
+  input.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); ask(); }
+  });
+  return section('chat', t('Hai un impegno?'), t('Scrivi dove vai o cosa devi fare: lo stylist ti prepara l\'outfit con i tuoi capi.'),
+    h('form', { class: 'ask inline', onsubmit: (event) => { event.preventDefault(); ask(); } },
+      input,
+      h('button', { class: 'icon-btn send', type: 'submit', 'aria-label': t('Chiedi allo stylist'), title: t('Chiedi allo stylist') }, icon('up'))));
 }
 
 function ideaCard(ideas) {
@@ -1468,6 +1503,43 @@ function catalogue(items) {
 
 const languageRule = () => (IT ? 'Rispondi sempre in italiano.' : 'Always answer in English.');
 
+/**
+ * How the stylist answers when the person says where they are going: one outfit, and a last line
+ * with its pieces that the site turns into an outfit to wear or to save (stylistAnswer).
+ */
+const OUTFIT_RULE = 'When the person says where they are going or what they have to do (a dinner, work, a date, a trip), propose one complete outfit for it from the closet: fit for the occasion, the weather and the hour, and say why in a sentence or two. Whenever you propose an outfit to wear, end the answer with one last line that lists its pieces, exactly in this form: OUTFIT: [3] [7] [12] (a top and a bottom, or a dress; shoes; a jacket, a bag or accessories when they help). Leave that line out when you are not proposing an outfit.';
+
+/** The hour as the AI reads it: 19:05. */
+const clock = (date) => `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+
+/** The outfit of an answer goes in today's diary. */
+async function wearAdvice(message, items) {
+  try {
+    await wear(items.map((i) => i.id));
+    message.worn = true;
+    render();
+  } catch (error) {
+    toast(error.message, 5000);
+  }
+}
+
+/** The outfit of an answer among the outfits, with the question it answers in the notes: why it was made. */
+async function saveAdvice(message, items) {
+  const now = isoNow();
+  const asked = state.chat.slice(0, state.chat.indexOf(message)).reverse().find((m) => m.me);
+  const outfit = { id: uuid(), name: outfitNameFor(items, displayName), items: items.map((i) => i.id), favorite: false,
+    notes: asked ? `${t('Dallo stylist:')} ${asked.text.slice(0, 200)}` : '', created: now, updated: now };
+  try {
+    await api('PUT', `outfits/${outfit.id}`, outfit);
+    await load();
+    message.saved = true;
+    render();
+    toast(t('Salvato negli outfit.'));
+  } catch (error) {
+    toast(error.message, 5000);
+  }
+}
+
 async function askStylist(question) {
   const text = question.trim();
   if (!text || state.thinking) return;
@@ -1483,10 +1555,11 @@ async function askStylist(question) {
     const now = todayConditions();
     const system = [
       `You are the personal stylist inside the ShadowWear app. You know the person's closet (the numbered list) and suggest what to wear, what goes with what, what is missing, how to care for the clothes. When you mention a piece of the closet, write its number in square brackets, e.g. [3]. Be concise and practical, no more than about 120 words. ${languageRule()}`,
+      OUTFIT_RULE,
       'The closet:', catalogue(list),
       now ? `Today: ${Math.round(now.low)}-${Math.round(now.high)} °C, rain ${now.rain}%.` : 'The weather is not known.',
       `Last worn (number: day): ${recent.join(', ')}`,
-      `Today is ${dayKey(new Date())}.`,
+      `Today is ${dayKey(new Date())}, and it is ${clock(new Date())} now.`,
     ].join('\n');
     const talk = state.chat.slice(-10).map((m) => (m.me ? 'Person: ' : 'Stylist: ') + m.text).join('\n');
     const answer = await api('POST', 'ai/chat', { system, prompt: `${talk}\nStylist:` });
@@ -1515,9 +1588,22 @@ function stylistView() {
     if (message.me) return h('div', { class: 'bubble me' }, h('p', {}, message.text));
     // The numbers are the ones of the list the AI saw when it answered.
     const seen = (message.pieces ?? []).map(itemByID);
-    const named = mentioned(message.text, seen);
+    const answer = stylistAnswer(message.text, seen);
+    const outfit = answer.outfit;
+    // The pieces of the outfit are in its picture: under it, only the other ones it named.
+    const named = mentioned(answer.text, seen).filter((item) => !outfit.includes(item));
+    const last = message === state.chat.at(-1);
     return h('div', { class: 'bubble' },
-      h('p', {}, readable(message.text, seen, displayName)),
+      answer.text ? h('p', {}, readable(answer.text, seen, displayName)) : null,
+      outfit.length ? h('div', { class: 'advice' },
+        h('div', { class: 'advice-pic' }, collage(outfit)),
+        h('p', { class: 'sub small' }, outfit.map(displayName).join(', ')),
+        h('div', { class: 'bar' },
+          h('button', { class: 'btn primary', disabled: Boolean(message.worn), onclick: () => wearAdvice(message, outfit) },
+            icon('check', 'sm'), t(message.worn ? 'Annotato nel diario.' : 'Lo metto oggi')),
+          h('button', { class: 'btn', disabled: Boolean(message.saved), onclick: () => saveAdvice(message, outfit) },
+            icon(message.saved ? 'check' : 'download', 'sm'), t(message.saved ? 'Salvato' : 'Salva come outfit')),
+          last ? h('button', { class: 'btn', disabled: state.thinking, onclick: () => askStylist(t('Fammi un\'altra proposta, diversa.')) }, t('Un\'altra')) : null)) : null,
       named.length ? h('div', { class: 'thumbs' }, named.map((item) => h('button', { class: 'thumb', title: displayName(item), onclick: () => openItem(item.id) }, cover(item)))) : null);
   };
   // After the page is drawn: the last message in view, and the cursor where one writes.
@@ -1527,7 +1613,7 @@ function stylistView() {
     if (!state.thinking) input.focus({ preventScroll: true });
   });
   return h('div', { class: 'chat' },
-    pageHead(t('Stylist'), t('Conosce i tuoi capi, il meteo di oggi e cosa hai messo di recente.'),
+    pageHead(t('Stylist'), t('Scrivi dove vai o cosa devi fare: ti prepara l\'outfit con i tuoi capi. Conosce il meteo di oggi e cosa hai messo di recente.'),
       state.chat.length ? h('button', { class: 'btn', onclick: () => { state.chat = []; state.chatError = ''; render(); } }, t('Nuova conversazione')) : null),
     state.chat.length ? null : h('div', { class: 'chips wrap' }, STARTERS.map((text) => h('button', { class: 'chip', onclick: () => askStylist(t(text)) }, t(text)))),
     h('div', { class: 'talk' }, state.chat.map(bubble),

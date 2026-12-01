@@ -969,6 +969,40 @@ final class AITests: XCTestCase {
         XCTAssertEqual(StylistChatView.mentioned("Metti [2] con [1], e ancora [2]. [9] no.", in: [a, b]).map(\.name), ["Jeans", "Maglia"])
         XCTAssertEqual(StylistChatView.readable("Metti [2] con la Maglia [1].", pieces: [a, b]), "Metti (Jeans) con la Maglia.")
     }
+
+    /// The closet the stylist of these tests was shown: 1 shirt, 2 jeans, 3 loafers, 4 trousers,
+    /// 5 coat, 6 T-shirt, 7 dress.
+    private var shown: [Item] {
+        [Item(name: "Camicia", category: .top), Item(name: "Jeans", category: .bottom), Item(name: "Mocassini", category: .shoes),
+         Item(name: "Pantaloni neri", category: .bottom), Item(name: "Cappotto", category: .outerwear),
+         Item(name: "T-shirt", category: .top), Item(name: "Vestito", category: .dress)]
+    }
+
+    func testTheStylistsLastLineIsTheOutfit() {
+        let list = shown
+        let answer = Advice.read("Per la cena metti [1] con [4]: elegante senza esagerare.\nOUTFIT: [1] [4] [3] [5]", list: list)
+        XCTAssertEqual(answer.text, "Per la cena metti [1] con [4]: elegante senza esagerare.")
+        XCTAssertEqual(answer.outfit.map(\.name), ["Camicia", "Pantaloni neri", "Mocassini", "Cappotto"])
+        // Written the way small models write it: bold, without brackets, a number twice, one that is not there.
+        let loose = Advice.read("Ecco qui.\n**Outfit:** 1, 4, 4, 99 e 3", list: list)
+        XCTAssertEqual(loose.text, "Ecco qui.")
+        XCTAssertEqual(loose.outfit.map(\.name), ["Camicia", "Pantaloni neri", "Mocassini"])
+        // One piece is not an outfit; the line goes away all the same.
+        XCTAssertEqual(Advice.read("Ti manca una giacca.\nOUTFIT: [1]", list: list), StylistAnswer(text: "Ti manca una giacca.", outfit: []))
+        // A sentence about outfits is not the line.
+        XCTAssertNil(Advice.outfitLine("Outfit del genere stanno bene con [3]."))
+    }
+
+    func testWithoutTheLineOnlyOneWholeOutfitCounts() {
+        let list = shown
+        // A top, a bottom and shoes named in the answer: that is the outfit.
+        XCTAssertEqual(Advice.read("Metti [6] con [2] e [3].", list: list).outfit.map(\.name), ["T-shirt", "Jeans", "Mocassini"])
+        XCTAssertEqual(Advice.read("Stasera [7] con [5].", list: list).outfit.map(\.name), ["Vestito", "Cappotto"])
+        // Two pairs of trousers are a choice, three tops a list: nothing to wear as it is.
+        XCTAssertTrue(Advice.read("Metti [1] con [2], oppure con [4].", list: list).outfit.isEmpty)
+        XCTAssertTrue(Advice.read("Con [2] stanno bene [1] e [6], non [7].", list: list).outfit.isEmpty)
+        XCTAssertTrue(Advice.read("Ti manca una giacca leggera.", list: list).outfit.isEmpty)
+    }
 }
 
 /// The looks of Settings → Look: each one must be readable, whatever its colors.

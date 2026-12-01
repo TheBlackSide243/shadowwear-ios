@@ -54,7 +54,7 @@ enum Demo {
         guard screen == "stylist" else { return [] }
         return [
             ChatMessage(fromUser: true, text: String(localized: "Cosa mi metto per un aperitivo stasera? Fa freschino.")),
-            ChatMessage(fromUser: false, text: String(localized: "Con 8-15 °C punterei su [10] con [9]: semplice ma curato. Sopra metti [7], che scalda senza essere pesante, e chiudi con [6]. Se vuoi qualcosa di più elegante, al posto dei jeans vanno benissimo [3].")),
+            ChatMessage(fromUser: false, text: String(localized: "Con 8-15 °C punterei su [10] con [9]: semplice ma curato. Sopra metti [7], che scalda senza essere pesante, e chiudi con [6]. Se vuoi qualcosa di più elegante, al posto dei jeans vanno benissimo [3].") + "\nOUTFIT: [10] [9] [7] [6]"),
         ]
     }
 

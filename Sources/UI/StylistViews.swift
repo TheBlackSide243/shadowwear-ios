@@ -1,8 +1,12 @@
 import SwiftUI
 
 /// A chat with the AI about the closet: it knows the pieces (by number), the weather and the diary.
-/// The pieces it names show up under its answer, to open.
+/// Say where you are going ("stasera ho una cena elegante") and the outfit it proposes shows up
+/// under its answer, to wear today or to save; the other pieces it names are there to open.
 struct StylistChatView: View {
+    /// A question asked somewhere else (the Today screen): sent as soon as the chat opens. Empty
+    /// or nil: the chat opens with nothing asked.
+    var question: String?
     @Environment(Closet.self) private var closet
     @Environment(WeatherService.self) private var weather
     @Environment(AIService.self) private var ai
@@ -10,6 +14,10 @@ struct StylistChatView: View {
     @State private var draft = ""
     @State private var thinking = false
     @State private var error: String?
+    @State private var asked = false
+    /// The answers whose outfit went in the diary, and the ones saved among the outfits.
+    @State private var worn: Set<ChatMessage.ID> = []
+    @State private var saved: Set<ChatMessage.ID> = []
     @FocusState private var typing: Bool
 
     private let starters = [
@@ -36,7 +44,7 @@ struct StylistChatView: View {
                                     .buttonStyle(SecondaryButtonStyle())
                             }
                         } else if messages.isEmpty {
-                            Text("Chiedi qualcosa sul tuo armadio: lo stylist conosce i tuoi capi, il meteo di oggi e cosa hai messo di recente.").prose()
+                            Text("Scrivi dove vai o cosa devi fare, e lo stylist ti prepara l'outfit con i tuoi capi. Conosce il tuo armadio, il meteo di oggi e cosa hai messo di recente.").prose()
                                 .font(.subheadline).foregroundStyle(Theme.sub)
                             FlowLayout(spacing: 8) {
                                 ForEach(starters, id: \.self) { text in
@@ -84,6 +92,12 @@ struct StylistChatView: View {
                 }
             }
         }
+        .sensoryFeedback(.success, trigger: worn.count + saved.count)
+        .task {
+            guard let question, !question.isEmpty, !asked, ai.canTalk else { return }
+            asked = true
+            send(question)
+        }
     }
 
     private var inputBar: some View {
@@ -119,11 +133,16 @@ struct StylistChatView: View {
                     .textSelection(.enabled)
             }
         } else {
-            let pieces = Self.mentioned(message.text, in: listed)
+            let answer = Advice.read(message.text, list: listed)
+            // The pieces of the outfit are in its picture: under it, only the other ones it named.
+            let pieces = Self.mentioned(answer.text, in: listed).filter { piece in !answer.outfit.contains { $0.id == piece.id } }
             VStack(alignment: .leading, spacing: 10) {
-                Text(Self.readable(message.text, pieces: listed)).prose()
-                    .foregroundStyle(Theme.text)
-                    .textSelection(.enabled)
+                if !answer.text.isEmpty {
+                    Text(Self.readable(answer.text, pieces: listed)).prose()
+                        .foregroundStyle(Theme.text)
+                        .textSelection(.enabled)
+                }
+                if !answer.outfit.isEmpty { proposal(answer.outfit, of: message) }
                 if !pieces.isEmpty {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
@@ -147,6 +166,54 @@ struct StylistChatView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .card()
         }
+    }
+
+    /// The outfit of an answer: its picture, and what to do with it.
+    @ViewBuilder private func proposal(_ outfit: [Item], of message: ChatMessage) -> some View {
+        OutfitCollage(items: outfit, spacing: 6)
+            .frame(height: 230)
+            .frame(maxWidth: .infinity)
+            .clipShape(Theme.round)
+            .overlay(Theme.round.strokeBorder(Theme.line, lineWidth: 1))
+            .accessibilityLabel(Text(outfit.map(\.displayName).joined(separator: ", ")))
+        Text(outfit.map(\.displayName).joined(separator: ", ")).prose()
+            .font(.caption).foregroundStyle(Theme.sub)
+        let inDiary = worn.contains(message.id)
+        Button {
+            closet.wear(outfit.map(\.id))
+            worn.insert(message.id)
+        } label: {
+            Label(LocalizedStringKey(inDiary ? "Annotato nel diario di oggi." : "Lo metto oggi"), systemImage: inDiary ? "checkmark" : "checkmark.circle")
+        }
+        .buttonStyle(PrimaryButtonStyle())
+        .disabled(inDiary)
+        HStack(spacing: 10) {
+            let kept = saved.contains(message.id)
+            Button { save(outfit, of: message) } label: {
+                Label(LocalizedStringKey(kept ? "Salvato" : "Salva"), systemImage: kept ? "checkmark" : "square.and.arrow.down")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(SecondaryButtonStyle())
+            .disabled(kept)
+            if message.id == messages.last?.id {
+                Button { send(String(localized: "Fammi un'altra proposta, diversa.")) } label: {
+                    Label("Un'altra", systemImage: "arrow.triangle.2.circlepath").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(SecondaryButtonStyle())
+                .disabled(thinking)
+            }
+        }
+    }
+
+    /// Among the outfits, with the question it answers in the notes: why it was made.
+    private func save(_ pieces: [Item], of message: ChatMessage) {
+        var outfit = Outfit(name: Outfit.name(for: pieces), items: pieces.map(\.id))
+        if let index = messages.firstIndex(where: { $0.id == message.id }),
+           let request = messages[..<index].last(where: \.fromUser) {
+            outfit.notes = String(localized: "Dallo stylist: \(String(request.text.prefix(200)))")
+        }
+        closet.add(outfit)
+        saved.insert(message.id)
     }
 
     /// The pieces named as [n] in an answer, each once, in order.

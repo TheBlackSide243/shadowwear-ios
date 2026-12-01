@@ -448,6 +448,59 @@ export function readable(text, items, name) {
   });
 }
 
+/** More pieces than this in one outfit are a mistake of the model. */
+export const ADVICE_LIMIT = 8;
+
+/** The numbers of a line that lists an outfit ("OUTFIT: [3] [7]", "**Outfit:** 3, 7"), or null for any other line. */
+export function outfitLine(line) {
+  const match = /^[\s*_#>•-]*outfit[\s*_]*[:：](.*)$/i.exec(String(line));
+  return match ? [...match[1].matchAll(/(?<!\d)(\d{1,3})(?!\d)/g)].map((m) => Number(m[1])) : null;
+}
+
+/** The pieces of the list with those numbers, each once, in order. */
+function numbered(numbers, list) {
+  const out = [];
+  for (const n of numbers) {
+    const item = list[n - 1];
+    if (item && !out.includes(item) && out.length < ADVICE_LIMIT) out.push(item);
+  }
+  return out;
+}
+
+/**
+ * The pieces are one outfit and nothing else: a dress, or one bottom with one or two tops, and no
+ * more than one pair of shoes, one coat and one bag. Two pairs of trousers are a choice between
+ * outfits, not an outfit.
+ */
+export function completeOutfit(pieces) {
+  if (pieces.length < 2 || pieces.length > 7) return false;
+  const count = (kind) => pieces.filter((p) => p.category === kind).length;
+  const body = (count('dress') === 1 && count('bottom') === 0 && count('top') <= 1)
+    || (count('dress') === 0 && count('bottom') === 1 && count('top') >= 1 && count('top') <= 2);
+  return body && count('shoes') <= 1 && count('outerwear') <= 1 && count('bag') <= 1 && count('accessory') <= 2;
+}
+
+/**
+ * An answer of the stylist, read: the words to show, and the outfit it proposes when it proposes
+ * one. The outfit is in a last line ("OUTFIT: [3] [7] [12]"), taken out of the words; without that
+ * line, the pieces named are the outfit only when they make exactly one. `list` is the numbered
+ * closet the AI was shown.
+ */
+export function stylistAnswer(answer, list) {
+  const kept = [];
+  let named = null;
+  for (const line of String(answer).split(/\r?\n/)) {
+    const numbers = outfitLine(line);
+    // The last such line counts, when the model wrote more than one.
+    if (numbers) named = numbered(numbers, list);
+    else kept.push(line);
+  }
+  const text = kept.join('\n').trim();
+  if (named) return { text, outfit: named.length >= 2 ? named : [] };
+  const said = mentioned(text, list);
+  return { text, outfit: completeOutfit(said) ? said : [] };
+}
+
 // ---------- the numbers ----------
 
 const counted = (object) => Object.entries(object).map(([key, count]) => ({ key, count })).sort((a, b) => b.count - a.count || a.key.localeCompare(b.key));

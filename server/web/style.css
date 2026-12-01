@@ -473,6 +473,12 @@ svg.i.sky { width: 54px; height: 54px; color: var(--accent); stroke-width: 1.6; 
 .ask textarea { min-height: 44px; max-height: 160px; field-sizing: content; resize: none; }
 .icon-btn.send { width: 44px; height: 44px; flex: none; background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .icon-btn.send:hover { background: var(--accent-hover); }
+/* The outfit the stylist proposes, under its words; and the line for it on the page of the day. */
+.advice { display: flex; flex-direction: column; gap: 10px; }
+.advice-pic { max-width: 340px; }
+.advice-pic .collage { aspect-ratio: 1 / 1.05; }
+.advice .bar { margin: 2px 0 0; }
+.ask.inline { position: static; padding: 0; background: none; }
 
 /* The suitcase. */
 .forecast { display: flex; gap: 8px; overflow-x: auto; margin-bottom: 18px; scrollbar-width: none; }

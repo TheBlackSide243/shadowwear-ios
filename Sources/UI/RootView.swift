@@ -9,6 +9,8 @@ enum AppRoute: Hashable {
     case outfit(Outfit.ID)
     case item(Item.ID)
     case mixer
+    /// The stylist, with a question already asked (or none, when it is empty).
+    case stylist(String)
 }
 
 extension View {
@@ -19,6 +21,7 @@ extension View {
             case .outfit(let id): OutfitDetailView(id: id)
             case .item(let id): ItemDetailView(id: id)
             case .mixer: MixerView()
+            case .stylist(let question): StylistChatView(question: question)
             }
         }
     }
