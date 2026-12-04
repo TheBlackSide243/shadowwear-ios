@@ -156,7 +156,8 @@ export class Ollama {
       model,
       stream: false,
       ...(json ? { format: 'json' } : {}),
-      keep_alive: '5m',
+      // No keep_alive: how long a model stays loaded is the Ollama server's choice
+      // (OLLAMA_KEEP_ALIVE), so the app does not unload a model other programs keep ready.
       options: { temperature: json ? 0.2 : 0.6 },
       messages,
     }, 240_000);
@@ -172,7 +173,6 @@ export class Ollama {
       model,
       stream: false,
       format: SCHEMA,
-      keep_alive: '5m',
       options: { temperature: 0.2 },
       messages: [{ role: 'user', content: prompt(language), images: [image.toString('base64')] }],
       // Under the app's 180 s: a big model loading from the disk can take a couple of minutes.
