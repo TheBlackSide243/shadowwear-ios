@@ -1,6 +1,30 @@
-# ShadowWear
+<p align="center">
+  <img src="docs/readme/hero.svg" width="100%" alt="ShadowWear: il tuo armadio sull'iPhone · your wardrobe on your iPhone">
+</p>
 
-**🇮🇹 Italiano** · [🇬🇧 English](#english)
+<p align="center">
+  <img src="docs/readme/ticker.svg" width="100%" alt="SwiftUI · iPhone · Vision · meteo · outfit · valigia · server da tenere in casa · Node.js · Docker · Ollama">
+</p>
+
+<p align="center">
+  <a href="https://github.com/TheBlackSide243/shadowwear-ios/releases/latest"><img alt="ShadowWear" src="https://img.shields.io/github/v/release/TheBlackSide243/shadowwear-ios?style=flat-square&label=ShadowWear&labelColor=0b0c18&color=FF7A2E"></a>
+  <img alt="iPhone iOS 17+" src="https://img.shields.io/badge/iPhone-iOS%2017%2B-FF7A2E?style=flat-square&labelColor=0b0c18&logo=apple&logoColor=white">
+  <img alt="server Docker" src="https://img.shields.io/badge/server-Docker-FF7A2E?style=flat-square&labelColor=0b0c18&logo=docker&logoColor=white">
+  <img alt="Italiano e inglese" src="https://img.shields.io/badge/lingue-IT%20%7C%20EN-FF7A2E?style=flat-square&labelColor=0b0c18">
+</p>
+
+<p align="center">
+  <a href="https://github.com/TheBlackSide243/shadowwear-ios/releases/latest"><img src="docs/readme/btn-download.svg" width="270" alt="Download .ipa"></a>
+</p>
+
+<p align="center">
+  <a href="#italiano"><b>Italiano</b></a> · <a href="#english"><b>English</b></a>
+</p>
+
+<a name="italiano"></a>
+<p align="center">
+  <img src="docs/readme/h-it.svg" width="100%" alt="Italiano">
+</p>
 
 Il tuo armadio sull'iPhone (SwiftUI, iOS 17+). Fotografa i capi: ShadowWear toglie lo sfondo,
 riconosce colore e tipo, compone gli outfit e ogni giorno ti propone cosa mettere col meteo. Tiene
@@ -169,11 +193,10 @@ ShadowWear (l'immagine pubblicata o il codice senza modifiche) per uso personale
 Senza permesso scritto non puoi modificare o ridistribuire il codice, né offrire l'app o il server ad altri
 come servizio o per lavoro. I dettagli sono in [LICENSE](LICENSE).
 
----
-
 <a name="english"></a>
-
-# ShadowWear (English)
+<p align="center">
+  <img src="docs/readme/h-en.svg" width="100%" alt="English">
+</p>
 
 Your closet on your iPhone (SwiftUI, iOS 17+). Photograph your clothes: ShadowWear removes the
 background, recognises color and kind, puts outfits together and suggests what to wear every day
@@ -303,3 +326,9 @@ App: a Mac with Xcode 27 and XcodeGen. Server: Node 20 or newer, no dependencies
 ShadowWear server (the published image, or the code unchanged) for personal use or for your household.
 Without written permission you may not modify or redistribute the code, or offer the app or the server
 to others as a service or commercially. See [LICENSE](LICENSE).
+
+<p align="center"><img src="docs/readme/footer.svg" width="100%" alt=""></p>
+
+<p align="center">
+  <sub>Le altre mie app · More of my apps: <a href="https://github.com/TheBlackSide243"><b>github.com/TheBlackSide243</b></a> · <a href="https://link.tbsgaming.win">link.tbsgaming.win</a></sub>
+</p>
