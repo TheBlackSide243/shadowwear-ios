@@ -14,6 +14,7 @@
 </p>
 
 <p align="center">
+  <a href="https://testflight.apple.com/join/vj1YwnYb"><img src="docs/readme/btn-testflight.svg" width="270" alt="TestFlight"></a>
   <a href="https://github.com/TheBlackSide243/shadowwear-ios/releases/latest"><img src="docs/readme/btn-download.svg" width="270" alt="Download .ipa"></a>
 </p>
 
@@ -162,9 +163,11 @@ Cinque temi da scegliere in Impostazioni → Aspetto (quattro scuri e uno chiaro
 
 ## Installare
 
-L'app: `ShadowWear-<versione>-unsigned.ipa` nelle [release](../../releases), con Feather,
-Sideloadly o AltStore, oppure dalla sorgente Feather
-`https://raw.githubusercontent.com/TheBlackSide243/feather-repo/main/apps.json`.
+L'app si installa in due modi:
+
+- **TestFlight**: [link di invito](https://testflight.apple.com/join/vj1YwnYb). Apri il link dall'iPhone o dall'iPad, installa TestFlight se non ce l'hai e tocca *Accetta*: l'app si aggiorna da sola.
+- **Feather / AltStore / Sideloadly**: `ShadowWear-<versione>-unsigned.ipa` nelle [release](../../releases), oppure la sorgente Feather
+  `https://raw.githubusercontent.com/TheBlackSide243/feather-repo/main/apps.json`.
 
 Il server è facoltativo e **ognuno installa il suo**: sulla NAS, su un Raspberry Pi, su un mini PC o su un VPS.
 C'è l'immagine Docker `ghcr.io/theblackside243/shadowwear-server`, per Intel/AMD e ARM:
@@ -300,8 +303,10 @@ and iPad. The data is also in the **Files** app (ShadowWear → Armadio), to cop
 
 ## Installing
 
-The app: `ShadowWear-<version>-unsigned.ipa` in the [releases](../../releases), with Feather,
-Sideloadly or AltStore, or from the Feather source above.
+The app installs in two ways:
+
+- **TestFlight**: [invitation link](https://testflight.apple.com/join/vj1YwnYb). Open the link on your iPhone or iPad, install TestFlight if you do not have it and tap *Accept*: the app updates by itself.
+- **Feather / AltStore / Sideloadly**: `ShadowWear-<version>-unsigned.ipa` in the [releases](../../releases), or the Feather source above.
 
 The server is optional and **everyone runs their own**: on a NAS, a Raspberry Pi, a mini PC or a VPS. There
 is a Docker image, `ghcr.io/theblackside243/shadowwear-server`, for Intel/AMD and ARM:
