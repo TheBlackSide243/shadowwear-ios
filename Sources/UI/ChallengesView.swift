@@ -109,9 +109,15 @@ struct ChallengesView: View {
         let left = state.daysLeft == 1 ? String(localized: "ultimo giorno") : String(localized: "\(state.daysLeft) giorni rimasti")
         switch state.challenge {
         case .noBuy: return String(localized: "Giorno \(state.progress) di \(state.goal)")
-        case .rescue: return String(localized: "\(state.progress) capi su \(state.goal), \(left)")
-        case .capsule: return String(localized: "\(state.progress) giorni su \(state.goal) con \(state.pieces) capi, \(left)")
-        case .noRepeat: return String(localized: "\(state.progress) giorni su \(state.goal), \(left)")
+        case .rescue:
+            return state.progress == 1 ? String(localized: "1 capo su \(state.goal), \(left)")
+                : String(localized: "\(state.progress) capi su \(state.goal), \(left)")
+        case .capsule:
+            return state.progress == 1 ? String(localized: "1 giorno su \(state.goal) con \(state.pieces) capi, \(left)")
+                : String(localized: "\(state.progress) giorni su \(state.goal) con \(state.pieces) capi, \(left)")
+        case .noRepeat:
+            return state.progress == 1 ? String(localized: "1 giorno su \(state.goal), \(left)")
+                : String(localized: "\(state.progress) giorni su \(state.goal), \(left)")
         }
     }
 

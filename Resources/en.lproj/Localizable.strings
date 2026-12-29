@@ -834,6 +834,9 @@
 "%lld capi su %lld, %@" = "%lld pieces of %lld, %@";
 "%lld giorni su %lld con %lld capi, %@" = "%lld days of %lld with %lld pieces, %@";
 "%lld giorni su %lld, %@" = "%lld days of %lld, %@";
+"1 giorno su %lld, %@" = "1 day of %lld, %@";
+"1 giorno su %lld con %lld capi, %@" = "1 day of %lld with %lld pieces, %@";
+"1 capo su %lld, %@" = "1 piece of %lld, %@";
 "Vinta il %@" = "Won on %@";
 "Non riuscita, finita il %@" = "Not made, ended on %@";
 "giorno di fila nel diario" = "day in a row in the diary";

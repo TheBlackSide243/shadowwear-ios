@@ -93,7 +93,7 @@ struct TryOnView: View {
             if !Demo.isOn { TryOnPhoto.save(image) }
         }
         .sheet(isPresented: $picking) {
-            OutfitPicker { id in
+            OutfitChooser { id in
                 outfit = id
                 result = nil
             }

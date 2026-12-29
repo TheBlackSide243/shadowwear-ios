@@ -64,7 +64,7 @@ struct CompareView: View {
         .scrollDismissesKeyboard(.interactively)
         .refreshable { await load() }
         .sheet(item: $picking) { slot in
-            OutfitPicker(exclude: slot == .first ? second : first) { id in
+            OutfitChooser(exclude: slot == .first ? second : first) { id in
                 if slot == .first { first = id } else { second = id }
             }
         }
@@ -265,7 +265,7 @@ private struct PollRow: View {
 }
 
 /// Picks one of the saved outfits.
-struct OutfitPicker: View {
+struct OutfitChooser: View {
     @Environment(Closet.self) private var closet
     @Environment(\.dismiss) private var dismiss
     var exclude: Outfit.ID?
