@@ -97,6 +97,13 @@ Con un **Ollama** raggiungibile dal server:
 Puoi anche metterlo all'avvio con `OLLAMA_URL`. Senza IA l'app funziona lo stesso: riconosce colore e tipo
 direttamente sul telefono.
 
+**Provalo addosso** disegna un outfit su una tua foto, e per questo serve un servizio che crea immagini da altre
+immagini: Ollama non lo fa. Nella stessa pagina, sotto *Per «Provalo addosso»*, scrivi l'indirizzo di un servizio
+compatibile con OpenAI (quello che risponde a `images/edits`, per esempio `https://api.openai.com/v1`), il modello
+e, se la chiede, la chiave. La chiave resta sul server e non viene mai riletta dal sito o dall'app. La foto della
+persona e quelle dei capi vanno a quel servizio solo quando qualcuno preme *Provalo addosso*. Vuoto: la funzione
+resta spenta.
+
 Il **meteo del sito** (Oggi e Valigia) il server lo chiede a [Open-Meteo](https://open-meteo.com), gratuito e
 senza account: è l'unica cosa per cui il server esce su internet. Gli manda solo il nome della città che cerchi
 e la sua posizione arrotondata a circa un chilometro. Se il server non ha internet, il sito funziona lo stesso
@@ -122,7 +129,8 @@ Tutto è nella cartella dei dati (`/data` nel container):
 | `closet.json` | capi, outfit, diario, cose da comprare |
 | `photos/` | le foto (`.jpg` originale, `.png` senza sfondo) |
 | `auth.json` | l'account, le passkey e i dispositivi collegati |
-| `settings.json` | lingua, Ollama e modello |
+| `settings.json` | lingua, Ollama e modello, servizio delle immagini con la sua chiave |
+| `polls.json` | i «Quale dei due?» aperti, con i voti |
 
 Copia la cartella intera, meglio con il server fermo. Non rinominare le foto: i nomi sono quelli
 scritti in `closet.json`.
@@ -255,6 +263,13 @@ With an **Ollama** the server can reach:
 It can also be set at start with `OLLAMA_URL`. Without AI the app still works: it recognises color and
 kind on the phone.
 
+**Try it on** draws an outfit on a photo of you, and that takes a service that makes pictures from other
+pictures: Ollama does not do it. On the same page, under *For “Try it on”*, type the address of an
+OpenAI-compatible service (one that answers `images/edits`, for example `https://api.openai.com/v1`), the model
+and, if it asks for one, the key. The key stays on the server and is never read back by the site or the app. The
+photo of the person and those of the pieces go to that service only when someone presses *Try it on*. Empty: the
+feature stays off.
+
 The **site's weather** (Today and Suitcase) is asked by the server to [Open-Meteo](https://open-meteo.com), free
 and with no account: it is the only thing the server goes to the internet for. It sends only the name of the
 town you search for and its position rounded to about a kilometre. With no internet on the server, the site
@@ -281,7 +296,8 @@ Everything is in the data folder (`/data` in the container):
 | `closet.json` | pieces, outfits, diary, things to buy |
 | `photos/` | the photos (`.jpg` original, `.png` without background) |
 | `auth.json` | the account, passkeys and connected devices |
-| `settings.json` | language, Ollama and model |
+| `settings.json` | language, Ollama and model, the picture service with its key |
+| `polls.json` | the open “Which of the two?”, with their votes |
 
 Copy the whole folder, best with the server stopped. Do not rename the photos: their names are the ones
 written in `closet.json`.
