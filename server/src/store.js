@@ -1,11 +1,12 @@
 // The closet on the server: one JSON file (closet.json) and the photos in photos/.
-// Same records as the iPhone app (items, outfits, wears, wishes), plus tombstones for deletions so a
-// piece deleted on one device disappears from the others.
+// Same records as the iPhone app (items, outfits, wears, wishes, the pictures kept for inspiration
+// and the one profile), plus tombstones for deletions so a piece deleted on one device disappears
+// from the others.
 
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 
-const KINDS = ['items', 'outfits', 'wears', 'wishes'];
+export const KINDS = ['items', 'outfits', 'wears', 'wishes', 'inspirations', 'profile'];
 const PHOTO_NAME = /^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}\.(jpg|png)$/;
 const ID = /^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$/;
 
@@ -41,7 +42,7 @@ export class Store {
     this.dir = dir;
     this.file = path.join(dir, 'closet.json');
     this.photos = path.join(dir, 'photos');
-    this.data = { items: {}, outfits: {}, wears: {}, wishes: {}, deleted: {} };
+    this.data = { ...Object.fromEntries(KINDS.map((k) => [k, {}])), deleted: {} };
     this.writing = Promise.resolve();
   }
 
@@ -176,8 +177,11 @@ export class Store {
     return true;
   }
 
-  /** Photo files no record points to any more (after deletions), removed once older than `age` ms. */
-  async prunePhotos(age = 24 * 3_600_000) {
+  /**
+   * Photo files no record points to any more (after deletions), removed once older than `age` ms.
+   * `extra`: file names kept anyway (the pictures of a "Quale dei due?" still open).
+   */
+  async prunePhotos(age = 24 * 3_600_000, extra = []) {
     const used = new Set();
     for (const item of this.list('items')) {
       for (const photo of item.photos ?? []) {
@@ -185,6 +189,8 @@ export class Store {
         used.add(`${key(photo.id)}.png`);
       }
     }
+    for (const look of this.list('inspirations')) if (isID(look.photo)) used.add(`${key(look.photo)}.jpg`);
+    for (const name of extra) if (isPhotoName(name)) used.add(name.toUpperCase().replace(/\.(JPG|PNG)$/, (m) => m.toLowerCase()));
     let removed = 0;
     for (const name of await this.photoNames()) {
       if (used.has(name.toUpperCase().replace(/\.(JPG|PNG)$/, (m) => m.toLowerCase()))) continue;

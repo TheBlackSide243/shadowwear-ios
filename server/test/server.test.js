@@ -6,6 +6,8 @@ import path from 'node:path';
 import { createServer, makeSetupCode, sameSetupCode } from '../src/server.js';
 import { Store, isoNow, time } from '../src/store.js';
 import { clean, Ollama } from '../src/ollama.js';
+import { imageBase } from '../src/images.js';
+import { MAX_POLLS } from '../src/polls.js';
 
 const A = '6A9D6F1C-2E1B-4C55-9C4B-6C0F9D1E2A11';
 const B = '0B1C2D3E-4F50-4612-8734-9A8B7C6D5E4F';
@@ -118,8 +120,8 @@ test('two devices end up with the same closet', async (t) => {
     token,
     body: { items: [{ id: A, updated: t1 }], outfits: [{ id: O, updated: t1 }], wears: [W], deleted: [] },
   })).json;
-  assert.deepEqual(answer.need, { items: [A], outfits: [O], wears: [W], wishes: [] });
-  assert.deepEqual(answer.send, { items: [], outfits: [], wears: [], wishes: [] });
+  assert.deepEqual(answer.need, { items: [A], outfits: [O], wears: [W], wishes: [], inspirations: [], profile: [] });
+  assert.deepEqual(answer.send, { items: [], outfits: [], wears: [], wishes: [], inspirations: [], profile: [] });
   await call(base, 'POST', '/api/sync/push', {
     token,
     body: {
@@ -520,4 +522,192 @@ test('the weather: when Open-Meteo does not answer the site is told so', async (
   const answer = await call(base, 'GET', '/api/weather/today?lat=38.72&lon=-9.13', { token });
   assert.equal(answer.status, 502);
   assert.match(answer.json.error, /Meteo non disponibile/);
+});
+
+// ---------- 0.13: inspirations, the profile, "Quale dei due?", the picture service ----------
+
+const L = '11111111-2222-4333-8444-555566667777';
+const LP = '99999999-2222-4333-8444-555566667777';
+const PROFILE = '00000000-0000-4000-8000-000000000001';
+const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(200, 7)]);
+const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(200, 3)]);
+
+test('inspirations and the profile sync like the other records', async (t) => {
+  const { base } = await start(t);
+  const token = await setup(base);
+  const look = { id: L, photo: LP, board: 'Estate', note: '', link: '', created: isoNow(1_000), updated: isoNow(1_000) };
+  const profile = { id: PROFILE, sizes: [{ id: A, brand: 'Linea', category: 'top', size: 'M' }], challenges: [], updated: isoNow(2_000) };
+  let answer = (await call(base, 'POST', '/api/sync/compare', {
+    token, body: { inspirations: [{ id: L, updated: look.updated }], profile: [{ id: PROFILE, updated: profile.updated }] },
+  })).json;
+  assert.deepEqual(answer.need.inspirations, [L]);
+  assert.deepEqual(answer.need.profile, [PROFILE]);
+  assert.equal((await call(base, 'POST', '/api/sync/push', { token, body: { inspirations: [look], profile: [profile] } })).json.changed, 2);
+
+  // Another device, with nothing: it gets both.
+  answer = (await call(base, 'POST', '/api/sync/compare', { token, body: {} })).json;
+  assert.equal(answer.send.inspirations[0].board, 'Estate');
+  assert.equal(answer.send.profile[0].sizes[0].size, 'M');
+  // The site reads them with the closet.
+  const closet = (await call(base, 'GET', '/api/closet', { token })).json;
+  assert.equal(closet.inspirations.length, 1);
+  assert.equal(closet.profile.id, PROFILE);
+
+  // An older profile does not take the place of a newer one.
+  const older = { ...profile, sizes: [], updated: isoNow(1_500) };
+  assert.equal((await call(base, 'POST', '/api/sync/push', { token, body: { profile: [older] } })).json.changed, 0);
+  // Deleted on one device, gone for the others.
+  answer = (await call(base, 'POST', '/api/sync/compare', { token, body: { deleted: [{ kind: 'inspirations', id: L, at: isoNow(5_000) }] } })).json;
+  assert.deepEqual(answer.send.inspirations, []);
+  assert.ok(answer.deleted.some((d) => d.id === L));
+});
+
+test('the photo of an inspiration is kept, and thrown away with it', async (t) => {
+  const { base, store, dir } = await start(t);
+  const token = await setup(base);
+  const name = `${LP}.jpg`;
+  assert.equal((await call(base, 'PUT', `/api/photos/${name}`, { token, raw: JPEG, headers: { 'content-type': 'image/jpeg' } })).status, 200);
+  await call(base, 'PUT', `/api/inspirations/${L}`, { token, body: { photo: LP, board: 'Estate' } });
+  const old = new Date(Date.now() - 3 * 86_400_000);
+  await utimes(path.join(dir, 'photos', name), old, old);
+  assert.equal(await store.prunePhotos(), 0);
+  await call(base, 'DELETE', `/api/inspirations/${L}`, { token });
+  assert.equal(await store.prunePhotos(), 1);
+});
+
+async function closetForPoll(base, token) {
+  const photoA = '0000000A-1111-4222-8333-444455556666';
+  const photoB = '0000000B-1111-4222-8333-444455556666';
+  await call(base, 'PUT', `/api/photos/${photoA}.png`, { token, raw: PNG, headers: { 'content-type': 'image/png' } });
+  await call(base, 'PUT', `/api/photos/${photoA}.jpg`, { token, raw: JPEG, headers: { 'content-type': 'image/jpeg' } });
+  await call(base, 'PUT', `/api/photos/${photoB}.jpg`, { token, raw: JPEG, headers: { 'content-type': 'image/jpeg' } });
+  await call(base, 'PUT', `/api/items/${A}`, { token, body: { name: 'Maglietta nera', category: 'top', photos: [{ id: photoA, hasCutout: true, showCutout: true }] } });
+  await call(base, 'PUT', `/api/items/${B}`, { token, body: { name: 'Camicia bianca', category: 'top', photos: [{ id: photoB, hasCutout: false }] } });
+  return { photoA, photoB };
+}
+
+test('Quale dei due: a link to vote, one vote for each friend, the votes for the owner', async (t) => {
+  const { base } = await start(t);
+  const token = await setup(base);
+  const { photoA, photoB } = await closetForPoll(base, token);
+  assert.equal((await call(base, 'POST', '/api/polls', { body: { a: { items: [A] }, b: { items: [B] } } })).status, 401);
+  assert.equal((await call(base, 'POST', '/api/polls', { token, body: { a: { items: [A] }, b: { items: [O] } } })).status, 400);
+  const made = await call(base, 'POST', '/api/polls', {
+    token, body: { question: 'Per la cena di sabato?', a: { name: 'Nero', items: [A] }, b: { name: 'Bianco', items: [B] } },
+  });
+  assert.equal(made.status, 200);
+  const poll = made.json;
+  assert.match(poll.token, /^[A-Za-z0-9_-]{22}$/);
+  assert.equal(poll.voters, undefined);
+  assert.equal(poll.a.pieces[0].photo, `${photoA}.png`);
+  assert.equal(poll.b.pieces[0].photo, `${photoB}.jpg`);
+
+  // The friend: no account, only the link.
+  const page = await call(base, 'GET', '/vote.html');
+  assert.equal(page.status, 200);
+  const seen = (await call(base, 'GET', `/api/vote/${poll.token}?voter=friend-0001`)).json;
+  assert.equal(seen.question, 'Per la cena di sabato?');
+  assert.equal(seen.a.name, 'Nero');
+  assert.equal(seen.a.pieces[0].name, 'Maglietta nera');
+  assert.equal(seen.votes, null);
+  assert.equal(seen.a.items, undefined);
+  // The photos of the two outfits, and no other.
+  assert.equal((await call(base, 'GET', `/api/vote/${poll.token}/photo/${photoA}.png`)).status, 200);
+  assert.equal((await call(base, 'GET', `/api/vote/${poll.token}/photo/${photoA}.jpg`)).status, 404);
+  assert.equal((await call(base, 'GET', `/api/photos/${photoA}.png`)).status, 401);
+  assert.equal((await call(base, 'GET', '/api/vote/AAAAAAAAAAAAAAAAAAAAAA')).status, 404);
+  assert.equal((await call(base, 'GET', '/api/vote/short')).status, 404);
+
+  // A vote, a change of mind (still one vote), another friend.
+  let voted = await call(base, 'POST', `/api/vote/${poll.token}`, { body: { choice: 'a', voter: 'friend-0001' } });
+  assert.deepEqual(voted.json.votes, { a: 1, b: 0 });
+  assert.equal(voted.json.voted, 'a');
+  voted = await call(base, 'POST', `/api/vote/${poll.token}`, { body: { choice: 'b', voter: 'friend-0001' } });
+  assert.deepEqual(voted.json.votes, { a: 0, b: 1 });
+  voted = await call(base, 'POST', `/api/vote/${poll.token}`, { body: { choice: 'b', voter: 'friend-0002' } });
+  assert.deepEqual(voted.json.votes, { a: 0, b: 2 });
+  assert.equal((await call(base, 'POST', `/api/vote/${poll.token}`, { body: { choice: 'c', voter: 'friend-0003' } })).status, 400);
+  assert.equal((await call(base, 'POST', `/api/vote/${poll.token}`, { body: { choice: 'a', voter: 'x' } })).status, 400);
+  // Not from a page of another site.
+  assert.equal((await call(base, 'POST', `/api/vote/${poll.token}`, {
+    body: { choice: 'a', voter: 'friend-0004' }, headers: { origin: 'https://example.org' },
+  })).status, 403);
+
+  // The owner sees the votes, and closes it.
+  const mine = (await call(base, 'GET', '/api/polls', { token })).json.polls;
+  assert.equal(mine.length, 1);
+  assert.deepEqual(mine[0].votes, { a: 0, b: 2 });
+  assert.deepEqual(mine[0].a.items, [A]);
+  assert.equal((await call(base, 'GET', '/api/polls')).status, 401);
+  assert.equal((await call(base, 'DELETE', `/api/polls/${poll.id}`, { token })).status, 200);
+  assert.equal((await call(base, 'GET', `/api/vote/${poll.token}`)).status, 404);
+  assert.equal((await call(base, 'GET', `/api/vote/${poll.token}/photo/${photoA}.png`)).status, 404);
+});
+
+test('Quale dei due: a poll ends after a week, and there is a limit to how many are open', async (t) => {
+  const { base, polls, store } = await start(t);
+  const token = await setup(base);
+  await closetForPoll(base, token);
+  const poll = polls.make({ a: { items: [A] }, b: { items: [B] } }, store, Date.now() - 8 * 86_400_000);
+  assert.equal((await call(base, 'GET', `/api/vote/${poll.token}`)).status, 404);
+  assert.equal((await call(base, 'GET', '/api/polls', { token })).json.polls.length, 0);
+  for (let i = 0; i < MAX_POLLS; i += 1) polls.make({ a: { items: [A] }, b: { items: [B] } }, store);
+  assert.equal((await call(base, 'POST', '/api/polls', { token, body: { a: { items: [A] }, b: { items: [B] } } })).status, 409);
+});
+
+test('the address of a picture service gets its /v1', () => {
+  assert.equal(imageBase('https://api.openai.com'), 'https://api.openai.com/v1');
+  assert.equal(imageBase('https://api.openai.com/v1/'), 'https://api.openai.com/v1');
+  assert.equal(imageBase('192.168.1.10:8080'), 'http://192.168.1.10:8080/v1');
+  assert.equal(imageBase('http://192.168.1.10:8080/api/v1'), 'http://192.168.1.10:8080/api/v1');
+  assert.equal(imageBase(''), '');
+  assert.equal(imageBase('ftp://example.org'), null);
+});
+
+test('Provalo addosso: the server asks its picture service, and keeps the key to itself', async (t) => {
+  const calls = [];
+  const imageFetcher = async (address, options) => {
+    calls.push({ address, options });
+    return new Response(JSON.stringify({ data: [{ b64_json: PNG.toString('base64') }] }), { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+  const { base } = await start(t, { imageFetcher });
+  const token = await setup(base);
+  const body = { person: JPEG.toString('base64'), garments: [PNG.toString('base64'), JPEG.toString('base64')], prompt: 'Dress the person.' };
+  assert.equal((await call(base, 'GET', '/api/status')).json.ai.images, false);
+  assert.equal((await call(base, 'POST', '/api/ai/tryon', { token, body })).status, 503);
+  assert.equal((await call(base, 'PUT', '/api/settings', { token, body: { imageURL: 'nope://x' } })).status, 400);
+  const saved = await call(base, 'PUT', '/api/settings', { token, body: { imageURL: 'https://images.example.org', imageModel: 'gpt-image-1', imageKey: 'sk-test-123' } });
+  assert.equal(saved.json.imageURL, 'https://images.example.org/v1');
+  assert.equal(saved.json.imageKeySet, true);
+  assert.equal(saved.json.imageKey, undefined);
+  assert.equal((await call(base, 'GET', '/api/settings', { token })).json.imageKey, undefined);
+  assert.equal((await call(base, 'GET', '/api/status')).json.ai.images, true);
+
+  assert.equal((await call(base, 'POST', '/api/ai/tryon', { body })).status, 401);
+  assert.equal((await call(base, 'POST', '/api/ai/tryon', { token, body: { ...body, garments: [] } })).status, 400);
+  assert.equal((await call(base, 'POST', '/api/ai/tryon', { token, body: { ...body, person: Buffer.from('not a picture at all, just words '.repeat(8)).toString('base64') } })).status, 400);
+  const made = await call(base, 'POST', '/api/ai/tryon', { token, body });
+  assert.equal(made.status, 200);
+  assert.ok(Buffer.from(made.json.image, 'base64').equals(PNG));
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].address, 'https://images.example.org/v1/images/edits');
+  assert.equal(calls[0].options.headers.authorization, 'Bearer sk-test-123');
+  const form = calls[0].options.body;
+  assert.equal(form.get('model'), 'gpt-image-1');
+  assert.equal(form.get('prompt'), 'Dress the person.');
+  // The person first, then the clothes.
+  const pictures = form.getAll('image[]');
+  assert.equal(pictures.length, 3);
+  assert.deepEqual(pictures.map((p) => p.type), ['image/jpeg', 'image/png', 'image/jpeg']);
+});
+
+test('Provalo addosso: what the picture service says when it fails reaches the app', async (t) => {
+  const imageFetcher = async () => new Response(JSON.stringify({ error: { message: 'Billing hard limit has been reached' } }), { status: 400 });
+  const { base } = await start(t, { imageFetcher });
+  const token = await setup(base);
+  await call(base, 'PUT', '/api/settings', { token, body: { imageURL: 'https://images.example.org/v1', imageModel: 'gpt-image-1' } });
+  const body = { person: JPEG.toString('base64'), garments: [PNG.toString('base64')], prompt: 'Dress the person.' };
+  const made = await call(base, 'POST', '/api/ai/tryon', { token, body });
+  assert.equal(made.status, 502);
+  assert.match(made.json.error, /Billing hard limit/);
 });

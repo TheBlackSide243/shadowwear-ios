@@ -14,9 +14,11 @@ import { Weather, coordinate, isDay } from './weather.js';
 import { BusyError, warmUp } from './password.js';
 import { lockout, budget } from './limit.js';
 import { ALGORITHMS, PasskeyError, challenges, originOK, verifyAssertion, verifyRegistration } from './webauthn.js';
+import { Polls, PollError } from './polls.js';
+import { editImage, imageBase, imageKind } from './images.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-export const VERSION = '0.12.0';
+export const VERSION = '0.13.0';
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -160,13 +162,15 @@ function sessionCookie(req, token, maxAge = TOKEN_DAYS * 86_400) {
     : `${COOKIE_HTTP}=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}`;
 }
 
-export async function createServer({ dataDir, webDir = path.join(here, '..', 'web'), ollamaURL = '', fetcher, weatherFetcher, setupCode = makeSetupCode() } = {}) {
+export async function createServer({ dataDir, webDir = path.join(here, '..', 'web'), ollamaURL = '', fetcher, weatherFetcher, imageFetcher, setupCode = makeSetupCode() } = {}) {
   await fs.mkdir(dataDir, { recursive: true });
   const store = await new Store(dataDir).open();
   const auth = await new Auth(dataDir).open();
+  const polls = await new Polls(dataDir).open();
   const settingsFile = path.join(dataDir, 'settings.json');
   // ollamaURL: the address chosen on the site; empty means the one of OLLAMA_URL.
-  let settings = { aiModel: '', language: 'it', ollamaURL: '' };
+  // imageURL, imageModel, imageKey: the service that makes pictures, for "Provalo addosso".
+  let settings = { aiModel: '', language: 'it', ollamaURL: '', imageURL: '', imageModel: '', imageKey: '' };
   try {
     settings = { ...settings, ...JSON.parse(await fs.readFile(settingsFile, 'utf8')) };
   } catch {
@@ -177,7 +181,14 @@ export async function createServer({ dataDir, webDir = path.join(here, '..', 'we
   const weather = new Weather(weatherFetcher);
 
   /** The settings as the site sees them: with the address Ollama has when none is chosen. */
-  const shownSettings = () => ({ ...settings, ollamaDefault: defaultOllama, ollamaInUse: ollama.url });
+  // The key of the picture service never leaves the server: the site only learns whether there is one.
+  const shownSettings = () => {
+    const { imageKey, ...shown } = settings;
+    return { ...shown, imageKeySet: Boolean(imageKey), ollamaDefault: defaultOllama, ollamaInUse: ollama.url };
+  };
+
+  /** Whether there is a service to make pictures with. */
+  const imagesReady = () => Boolean(settings.imageURL && settings.imageModel);
 
   /** The model for a question: the one this iPhone chose, or the server's. */
   const modelFor = (asked) => (typeof asked === 'string' && asked.trim() ? asked.trim().slice(0, 200) : settings.aiModel);
@@ -202,6 +213,10 @@ export async function createServer({ dataDir, webDir = path.join(here, '..', 'we
   const accountTries = lockout({ free: 20, baseMs: 60_000, maxMs: 15 * 60_000 });
   // And at most 30 sign-in requests a minute per address, right or wrong.
   const requests = budget({ max: 30, windowMs: 60_000 });
+  // The page of a "Quale dei due?" is open to whoever has its link: a budget per address for what
+  // it reads (two outfits with their photos) and a smaller one for the votes.
+  const pollReads = budget({ max: 300, windowMs: 60_000 });
+  const pollVotes = budget({ max: 20, windowMs: 60_000 });
   const ceremonies = challenges();
 
   /** Before any sign-in: the address within its budget and not paused. */
@@ -346,7 +361,7 @@ export async function createServer({ dataDir, webDir = path.join(here, '..', 'we
         // No account yet and the page is not in the house: the site asks for the setup code.
         needsSetupCode: !auth.configured && !isPrivate(clientAddress(req)),
         passkeys: auth.data.passkeys.length > 0,
-        ai: { available: ollama.configured, model: settings.aiModel || null },
+        ai: { available: ollama.configured, model: settings.aiModel || null, images: imagesReady() },
       });
     }
     if (route[0] === 'setup' && method === 'POST') {
@@ -414,6 +429,31 @@ export async function createServer({ dataDir, webDir = path.join(here, '..', 'we
       return send(res, 200, { token });
     }
 
+    // "Quale dei due?" for whoever has the link: the two outfits, their photos and the vote.
+    if (route[0] === 'vote' && route[1]) {
+      const from = clientAddress(req);
+      if (!(method === 'POST' ? pollVotes : pollReads).take(from)) throw new HttpError(429, 'Troppe richieste: riprova tra un minuto.', { 'retry-after': '60' });
+      const poll = polls.find(route[1]);
+      if (!poll) throw new HttpError(404, 'Questo link non è più valido.');
+      if (method === 'GET' && !route[2]) return send(res, 200, polls.forVoter(poll, url.searchParams.get('voter')));
+      if (method === 'GET' && route[2] === 'photo' && route[3]) {
+        if (!polls.hasPhoto(poll, route[3])) throw new HttpError(404, 'Foto non trovata.');
+        return photo(req, res, route[3]);
+      }
+      if (method === 'POST' && !route[2]) {
+        const body = await readJSON(req, 2_000);
+        try {
+          polls.vote(route[1], body.choice, body.voter);
+        } catch (error) {
+          if (error instanceof PollError) throw new HttpError(error.status, error.message);
+          throw error;
+        }
+        await polls.save();
+        return send(res, 200, polls.forVoter(poll, body.voter));
+      }
+      throw new HttpError(404, 'Non trovato.');
+    }
+
     // Everything else needs a device token or the session cookie.
     const who = caller(req);
     if (!who.device) throw new HttpError(401, 'Accedi prima.');
@@ -431,6 +471,8 @@ export async function createServer({ dataDir, webDir = path.join(here, '..', 'we
         outfits: store.list('outfits'),
         wears: store.list('wears'),
         wishes: store.list('wishes'),
+        inspirations: store.list('inspirations'),
+        profile: store.list('profile')[0] ?? null,
         photos: await store.photoNames(),
       });
     }
@@ -450,7 +492,7 @@ export async function createServer({ dataDir, webDir = path.join(here, '..', 'we
     }
 
     // One record at a time, for the web site.
-    const kinds = { items: 'items', outfits: 'outfits', wears: 'wears', wishes: 'wishes' };
+    const kinds = { items: 'items', outfits: 'outfits', wears: 'wears', wishes: 'wishes', inspirations: 'inspirations', profile: 'profile' };
     if (kinds[route[0]] && route[1]) {
       const kind = kinds[route[0]];
       const id = route[1];
@@ -494,6 +536,27 @@ export async function createServer({ dataDir, webDir = path.join(here, '..', 'we
           return send(res, 200, { models: await new Ollama(tried, fetcher).models(), url: tried });
         } catch (error) {
           throw new HttpError(502, `Ollama non risponde a ${tried}: ${error.message}`);
+        }
+      }
+      // The outfit drawn on a photo of the person: asked to the picture service, not to Ollama.
+      if (route[1] === 'tryon' && method === 'POST') {
+        if (!imagesReady()) throw new HttpError(503, 'Il server non ha un servizio che crea immagini: impostalo nelle impostazioni del sito.');
+        const body = await readJSON(req, 40 * 1024 * 1024);
+        const picture = (value) => {
+          const bytes = typeof value === 'string' ? Buffer.from(value, 'base64') : null;
+          return bytes && imageKind(bytes) ? bytes : null;
+        };
+        const person = picture(body.person);
+        const garments = (Array.isArray(body.garments) ? body.garments : []).slice(0, 5).map(picture);
+        if (!person || !garments.length || garments.includes(null)) throw new HttpError(400, 'Foto non valida.');
+        const prompt = typeof body.prompt === 'string' ? body.prompt.slice(0, 4_000) : '';
+        if (!prompt) throw new HttpError(400, 'Manca la domanda.');
+        try {
+          const made = await editImage({ base: settings.imageURL, model: settings.imageModel, key: settings.imageKey, prompt,
+            images: [person, ...garments], ...(imageFetcher ? { fetcher: imageFetcher } : {}) });
+          return send(res, 200, { image: made.toString('base64') });
+        } catch (error) {
+          throw new HttpError(502, `Il servizio delle immagini non ha risposto: ${error.message}`);
         }
       }
       if (!ollama.configured) throw new HttpError(503, "Il server non ha Ollama: scrivi il suo indirizzo nelle impostazioni del sito.");
@@ -570,6 +633,14 @@ export async function createServer({ dataDir, webDir = path.join(here, '..', 'we
           ollama.setURL(settings.ollamaURL || defaultOllama);
         }
         if (typeof body.aiModel === 'string') settings.aiModel = body.aiModel.slice(0, 200);
+        if (typeof body.imageURL === 'string') {
+          const chosen = imageBase(body.imageURL);
+          if (chosen === null) throw new HttpError(400, 'Indirizzo non valido: scrivi per esempio https://api.openai.com/v1');
+          settings.imageURL = chosen;
+        }
+        if (typeof body.imageModel === 'string') settings.imageModel = body.imageModel.trim().slice(0, 200);
+        // The key is written or cleared, never read back.
+        if (typeof body.imageKey === 'string') settings.imageKey = body.imageKey.trim().slice(0, 500);
         if (body.language === 'it' || body.language === 'en') settings.language = body.language;
         await saveSettings();
         return send(res, 200, shownSettings());
@@ -641,6 +712,31 @@ export async function createServer({ dataDir, webDir = path.join(here, '..', 'we
       }
     }
 
+    // "Quale dei due?": the polls of the account, a new one, one less.
+    if (route[0] === 'polls') {
+      if (method === 'GET' && !route[1]) {
+        if (polls.prune()) await polls.save();
+        return send(res, 200, { polls: polls.polls.map((p) => polls.forOwner(p)) });
+      }
+      if (method === 'POST' && !route[1]) {
+        const body = await readJSON(req, 20_000);
+        let poll;
+        try {
+          poll = polls.make(body, store);
+        } catch (error) {
+          if (error instanceof PollError) throw new HttpError(error.status, error.message);
+          throw error;
+        }
+        await polls.save();
+        return send(res, 200, polls.forOwner(poll));
+      }
+      if (method === 'DELETE' && route[1]) {
+        if (!polls.remove(route[1])) throw new HttpError(404, 'Non trovato.');
+        await polls.save();
+        return send(res, 200, { ok: true });
+      }
+    }
+
     // A code (and its QR) to connect another device without typing the password there.
     if (route[0] === 'link' && !route[1]) {
       if (method === 'POST') return send(res, 200, await auth.makeLink());
@@ -670,11 +766,15 @@ export async function createServer({ dataDir, webDir = path.join(here, '..', 'we
   warmUp();
 
   // Once a day, photos no piece uses any more (older than a day, so uploads in flight stay).
-  const prune = setInterval(() => store.prunePhotos().catch(() => {}), 24 * 3_600_000);
+  // The photos of a "Quale dei due?" stay while it is open; the polls that are over go first.
+  const prune = setInterval(() => {
+    if (polls.prune()) polls.save().catch(() => {});
+    store.prunePhotos(24 * 3_600_000, polls.photoNames()).catch(() => {});
+  }, 24 * 3_600_000);
   prune.unref();
   server.on('close', () => clearInterval(prune));
 
-  return { server, store, auth, settings, setupCode };
+  return { server, store, auth, polls, settings, setupCode };
 }
 
 // Started directly (node src/server.js): listen.

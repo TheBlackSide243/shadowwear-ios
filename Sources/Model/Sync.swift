@@ -130,6 +130,8 @@ final class SyncService {
     private(set) var aiReady = false
     /// Whether the server reaches an Ollama (with a model chosen or not).
     private(set) var aiAvailable = false
+    /// Whether the server has a service that makes pictures (for "Provalo addosso").
+    private(set) var aiImages = false
     var error: String?
 
     private let closet: Closet
@@ -297,6 +299,7 @@ final class SyncService {
         lastSync = nil
         aiReady = false
         aiAvailable = false
+        aiImages = false
         Keychain.write(nil, service: keychain)
         defaults.removeObject(forKey: Self.serverKey)
         defaults.removeObject(forKey: Self.lastKey)
@@ -356,12 +359,17 @@ final class SyncService {
             var wears: [Wear]
             /// Servers before 0.5 have no list of things to buy.
             var wishes: [Wish]?
+            /// Servers before 0.13 have no inspirations and no profile.
+            var inspirations: [Inspiration]?
+            var profile: [Profile]?
         }
         struct IDs: Decodable {
             var items: [String]
             var outfits: [String]
             var wears: [String]
             var wishes: [String]?
+            var inspirations: [String]?
+            var profile: [String]?
         }
         var need: IDs
         var send: Lists
@@ -376,6 +384,7 @@ final class SyncService {
            let ai = status["ai"] as? [String: Any] {
             aiAvailable = ai["available"] as? Bool ?? false
             aiReady = aiAvailable && (ai["model"] as? String) != nil
+            aiImages = ai["images"] as? Bool ?? false
         }
 
         progress = String(localized: "Confronto con il server…")
@@ -385,6 +394,9 @@ final class SyncService {
         manifest["outfits"] = closet.outfits.map { ["id": $0.id.uuidString, "updated": Self.iso($0.updated)] }
         manifest["wears"] = closet.wears.map(\.id.uuidString)
         manifest["wishes"] = closet.wishes.map { ["id": $0.id.uuidString, "updated": Self.iso($0.updated)] }
+        manifest["inspirations"] = closet.inspirations.map { ["id": $0.id.uuidString, "updated": Self.iso($0.updated)] }
+        // The profile only once something is written in it: an empty one would hide the server's.
+        manifest["profile"] = closet.profile.touched ? [["id": closet.profile.id.uuidString, "updated": Self.iso(closet.profile.updated)]] : []
         manifest["deleted"] = sentDeletes.map { ["kind": $0.kind, "id": $0.id.uuidString, "at": Self.iso($0.at)] }
         let answerData = try await request(server, "sync/compare", method: "POST",
                                            body: try JSONSerialization.data(withJSONObject: manifest), token: token)
@@ -392,27 +404,36 @@ final class SyncService {
 
         // What changed elsewhere comes in first, then what the server asked for goes up.
         closet.applyRemote(items: answer.send.items, outfits: answer.send.outfits, wears: answer.send.wears,
-                           wishes: answer.send.wishes ?? [], deleted: answer.deleted)
+                           wishes: answer.send.wishes ?? [], inspirations: answer.send.inspirations ?? [],
+                           profile: answer.send.profile?.first, deleted: answer.deleted)
         closet.clearPendingDeletes(sentDeletes)
 
         let needItems = Set(answer.need.items.map { $0.uppercased() })
         let needOutfits = Set(answer.need.outfits.map { $0.uppercased() })
         let needWears = Set(answer.need.wears.map { $0.uppercased() })
         let needWishes = Set((answer.need.wishes ?? []).map { $0.uppercased() })
-        if !needItems.isEmpty || !needOutfits.isEmpty || !needWears.isEmpty || !needWishes.isEmpty {
+        let needLooks = Set((answer.need.inspirations ?? []).map { $0.uppercased() })
+        let needProfile = !(answer.need.profile ?? []).isEmpty
+        if !needItems.isEmpty || !needOutfits.isEmpty || !needWears.isEmpty || !needWishes.isEmpty || !needLooks.isEmpty || needProfile {
             progress = String(localized: "Invio le modifiche…")
-            struct Push: Encodable { var items: [Item]; var outfits: [Outfit]; var wears: [Wear]; var wishes: [Wish] }
+            struct Push: Encodable {
+                var items: [Item]; var outfits: [Outfit]; var wears: [Wear]; var wishes: [Wish]
+                var inspirations: [Inspiration]; var profile: [Profile]
+            }
             let push = Push(items: closet.items.filter { needItems.contains($0.id.uuidString) },
                             outfits: closet.outfits.filter { needOutfits.contains($0.id.uuidString) },
                             wears: closet.wears.filter { needWears.contains($0.id.uuidString) },
-                            wishes: closet.wishes.filter { needWishes.contains($0.id.uuidString) })
+                            wishes: closet.wishes.filter { needWishes.contains($0.id.uuidString) },
+                            inspirations: closet.inspirations.filter { needLooks.contains($0.id.uuidString) },
+                            profile: needProfile ? [closet.profile] : [])
             // With the milliseconds, as in the manifest: the server compares these stamps.
             _ = try await request(server, "sync/push", method: "POST", body: try Closet.encoder.encode(push), token: token)
         }
 
         // Photos: up what the server lacks (or what was cut out again here), down what this device lacks.
         let onServer = Set(answer.photos.map { $0.uppercased() })
-        let wanted = closet.photoFileNames()
+        // The pictures kept for inspiration only to a server that knows them (it would throw them away).
+        let wanted = closet.photoFileNames(inspirations: answer.need.inspirations != nil)
         let upload = wanted.filter { (!onServer.contains($0.uppercased()) || closet.pendingPhotos.contains($0)) && closet.hasPhotoFile($0) }
         for (n, name) in upload.enumerated() {
             progress = String(localized: "Invio le foto: \(n + 1) di \(upload.count)")
@@ -473,6 +494,48 @@ final class SyncService {
         return try JSONDecoder().decode(Answer.self, from: data).text
     }
 
+    /// The outfit drawn on the person by the server's picture service: the photo of the person,
+    /// then the pieces, and what to do with them. Comes back as a JPEG or a PNG.
+    func tryOn(person: Data, garments: [Data], prompt: String) async throws -> Data {
+        guard let server, let token else { throw SyncError.message(String(localized: "Collega prima il server.")) }
+        let body: [String: Any] = ["person": person.base64EncodedString(), "garments": garments.map { $0.base64EncodedString() }, "prompt": prompt]
+        let data = try await request(server, "ai/tryon", method: "POST", body: try JSONSerialization.data(withJSONObject: body),
+                                     token: token, timeout: 420)
+        struct Answer: Decodable { let image: String }
+        guard let image = Data(base64Encoded: try JSONDecoder().decode(Answer.self, from: data).image, options: .ignoreUnknownCharacters),
+              !image.isEmpty else { throw SyncError.message(String(localized: "Il servizio delle immagini ha dato una risposta vuota.")) }
+        return image
+    }
+
+    // MARK: Polls
+
+    /// The "Quale dei due?" still open on the server, the newest first, with their votes.
+    func polls() async throws -> [Poll] {
+        guard let server, let token else { throw SyncError.message(String(localized: "Collega prima il server.")) }
+        struct Answer: Decodable { let polls: [Poll] }
+        let data = try await request(server, "polls", token: token)
+        return try Closet.decoder.decode(Answer.self, from: data).polls.sorted { $0.created > $1.created }
+    }
+
+    /// A new "Quale dei due?": the server keeps the two outfits as they are now and gives the link.
+    /// What changed here goes up first, so the server knows the pieces and has their photos.
+    func makePoll(question: String, a: Poll.Side, b: Poll.Side) async throws -> Poll {
+        guard let server, let token else { throw SyncError.message(String(localized: "Collega prima il server.")) }
+        await sync()
+        func side(_ side: Poll.Side) -> [String: Any] { ["name": side.name, "items": side.items.map(\.uuidString)] }
+        let body: [String: Any] = ["question": question, "a": side(a), "b": side(b)]
+        let data = try await request(server, "polls", method: "POST", body: try JSONSerialization.data(withJSONObject: body), token: token)
+        return try Closet.decoder.decode(Poll.self, from: data)
+    }
+
+    func deletePoll(_ id: String) async throws {
+        guard let server, let token else { throw SyncError.message(String(localized: "Collega prima il server.")) }
+        _ = try await request(server, "polls/\(id)", method: "DELETE", token: token)
+    }
+
+    /// The page a friend opens to vote.
+    func voteLink(_ poll: Poll) -> URL? { server.flatMap(poll.link(server:)) }
+
     // MARK: HTTP
 
     enum SyncError: LocalizedError {
@@ -515,6 +578,10 @@ final class SyncService {
             status = (response as? HTTPURLResponse)?.statusCode ?? 0
         }
         if status == 401, token != nil { throw SyncError.signedOut }
+        // Asked of a server older than the question.
+        if status == 404, path.hasPrefix("polls") || path.hasPrefix("ai/tryon") {
+            throw SyncError.message(String(localized: "Per questo serve il server ShadowWear 0.13.0 o successivo: aggiornalo."))
+        }
         if status == 404, path.hasPrefix("ai/") { throw SyncError.oldServer }
         guard (200..<300).contains(status) else {
             let message = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["error"] as? String

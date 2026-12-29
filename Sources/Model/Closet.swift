@@ -13,6 +13,10 @@ final class Closet {
     private(set) var wears: [Wear] = []
     /// Things to buy (Cosa comprare).
     private(set) var wishes: [Wish] = []
+    /// Pictures kept for inspiration, on their boards.
+    private(set) var inspirations: [Inspiration] = []
+    /// The sizes written by hand, the challenges and the colors that suit the person.
+    private(set) var profile = Profile()
     /// The last thing that went wrong while reading or writing, for the error banner.
     var error: String?
     /// Deleted here and not yet told to the server.
@@ -29,6 +33,8 @@ final class Closet {
     private var outfitsFile: URL { root.appendingPathComponent("outfits.json") }
     private var wearsFile: URL { root.appendingPathComponent("diario.json") }
     private var wishesFile: URL { root.appendingPathComponent("desideri.json") }
+    private var inspirationsFile: URL { root.appendingPathComponent("ispirazioni.json") }
+    private var profileFile: URL { root.appendingPathComponent("profilo.json") }
     /// Hidden from the Files app (dot file): what is still to send to the server.
     private var syncFile: URL { root.appendingPathComponent(".sync.json") }
     private let cache = NSCache<NSString, UIImage>()
@@ -219,6 +225,85 @@ final class Closet {
         saveWishes()
     }
 
+    // MARK: Inspirations
+
+    func inspiration(_ id: Inspiration.ID) -> Inspiration? { inspirations.first { $0.id == id } }
+
+    /// Keeps a picture for inspiration: a copy no bigger than it needs to be, on a board or on none.
+    @discardableResult
+    func addInspiration(_ image: UIImage, board: String = "", note: String = "", link: String = "") -> Inspiration? {
+        var look = Inspiration(photo: UUID(), board: board.trimmingCharacters(in: .whitespacesAndNewlines))
+        look.note = note
+        look.link = link
+        guard let jpeg = Self.thumbnail(image, side: 1600).jpegData(compressionQuality: 0.85) else { return nil }
+        do {
+            try jpeg.write(to: photos.appendingPathComponent(look.fileName), options: .atomic)
+        } catch {
+            self.error = String(localized: "Non riesco a salvare la foto: \(error.localizedDescription)")
+            return nil
+        }
+        inspirations.append(look)
+        saveInspirations()
+        return look
+    }
+
+    func update(_ look: Inspiration) {
+        guard let i = inspirations.firstIndex(where: { $0.id == look.id }) else { return }
+        var changed = look
+        changed.board = look.board.trimmingCharacters(in: .whitespacesAndNewlines)
+        changed.updated = Self.stamp(after: inspirations[i].updated)
+        inspirations[i] = changed
+        saveInspirations()
+    }
+
+    func deleteInspiration(_ id: Inspiration.ID) {
+        guard let i = inspirations.firstIndex(where: { $0.id == id }) else { return }
+        let at = Self.stamp(after: inspirations[i].updated)
+        deleteFile(of: inspirations[i])
+        inspirations.remove(at: i)
+        remember(.init(kind: "inspirations", id: id, at: at))
+        saveInspirations()
+    }
+
+    /// The picture of an inspiration, small for the grids.
+    func image(of look: Inspiration, thumbnail: Bool = false) -> UIImage? {
+        let key = "look-\(look.photo.uuidString)-\(thumbnail)" as NSString
+        if let hit = cache.object(forKey: key) { return hit }
+        let file = photos.appendingPathComponent(look.fileName)
+        guard let image = thumbnail ? Self.thumbnail(at: file, side: 480) : UIImage(contentsOfFile: file.path) else { return nil }
+        cache.setObject(image, forKey: key)
+        return image
+    }
+
+    private func deleteFile(of look: Inspiration) {
+        try? FileManager.default.removeItem(at: photos.appendingPathComponent(look.fileName))
+        for thumb in [true, false] { cache.removeObject(forKey: "look-\(look.photo.uuidString)-\(thumb)" as NSString) }
+    }
+
+    // MARK: Profile
+
+    /// Changes the profile (sizes, challenges, colors) and writes it down.
+    func updateProfile(_ change: (inout Profile) -> Void) {
+        var next = profile
+        change(&next)
+        guard next != profile else { return }
+        next.updated = Self.stamp(after: profile.updated)
+        profile = next
+        saveProfile()
+    }
+
+    /// The challenges that are over get their result written, so that it stays.
+    func settleChallenges(today: Date = Date()) {
+        guard let settled = Challenges.settled(profile.challenges, items: items, wears: wears, today: today) else { return }
+        updateProfile { $0.challenges = settled }
+    }
+
+    /// What the diary and the profile add to the ideas of the day.
+    var taste: Taste {
+        Taste(dirty: Set(laundry.map(\.id)), affinity: Care.affinity(wears),
+              good: Set(profile.colors?.good ?? []), avoid: Set(profile.colors?.avoid ?? []))
+    }
+
     /// Days a piece was worn, newest first, each day once.
     func days(worn id: Item.ID) -> [String] {
         Array(Set(wears.filter { $0.items.contains(id) }.map(\.day))).sorted(by: >)
@@ -244,6 +329,8 @@ final class Closet {
         outfits = read([Outfit].self, from: outfitsFile, what: String(localized: "Gli outfit salvati")) ?? []
         wears = read([Wear].self, from: wearsFile, what: String(localized: "Il diario salvato")) ?? []
         wishes = read([Wish].self, from: wishesFile, what: String(localized: "La lista di cose da comprare")) ?? []
+        inspirations = read([Inspiration].self, from: inspirationsFile, what: String(localized: "Le ispirazioni salvate")) ?? []
+        profile = read(Profile.self, from: profileFile, what: String(localized: "Il profilo salvato")) ?? Profile()
     }
 
     private func read<T: Decodable>(_ type: T.Type, from url: URL, what: String) -> T? {
@@ -328,6 +415,16 @@ final class Closet {
         changed()
     }
 
+    private func saveInspirations() {
+        write(inspirations, to: inspirationsFile)
+        changed()
+    }
+
+    private func saveProfile() {
+        write(profile, to: profileFile)
+        changed()
+    }
+
     private func changed() {
         if !applyingRemote { onLocalChange?() }
     }
@@ -366,10 +463,11 @@ final class Closet {
     /// Records from the server: newer ones replace these, deletions are carried out. No tombstones
     /// and no new sync come out of this.
     func applyRemote(items remoteItems: [Item], outfits remoteOutfits: [Outfit], wears remoteWears: [Wear],
-                     wishes remoteWishes: [Wish] = [], deleted: [Tombstone]) {
+                     wishes remoteWishes: [Wish] = [], inspirations remoteLooks: [Inspiration] = [],
+                     profile remoteProfile: Profile? = nil, deleted: [Tombstone]) {
         applyingRemote = true
         defer { applyingRemote = false }
-        var touchedItems = false, touchedOutfits = false, touchedWears = false, touchedWishes = false
+        var touchedItems = false, touchedOutfits = false, touchedWears = false, touchedWishes = false, touchedLooks = false
         for gone in deleted {
             switch gone.kind {
             case "items":
@@ -392,6 +490,12 @@ final class Closet {
                 if let i = wishes.firstIndex(where: { $0.id == gone.id }), wishes[i].updated.ms <= gone.at.ms {
                     wishes.remove(at: i)
                     touchedWishes = true
+                }
+            case "inspirations":
+                if let i = inspirations.firstIndex(where: { $0.id == gone.id }), inspirations[i].updated.ms <= gone.at.ms {
+                    deleteFile(of: inspirations[i])
+                    inspirations.remove(at: i)
+                    touchedLooks = true
                 }
             default: break
             }
@@ -430,18 +534,34 @@ final class Closet {
             }
             touchedWishes = true
         }
+        for look in remoteLooks {
+            if let i = inspirations.firstIndex(where: { $0.id == look.id }) {
+                guard look.updated.ms > inspirations[i].updated.ms else { continue }
+                inspirations[i] = look
+            } else {
+                inspirations.append(look)
+            }
+            touchedLooks = true
+        }
         if touchedItems { save() }
         if touchedOutfits { saveOutfits() }
         if touchedWears { saveWears() }
         if touchedWishes { saveWishes() }
+        if touchedLooks { saveInspirations() }
+        if let remoteProfile, remoteProfile.updated.ms > profile.updated.ms {
+            profile = remoteProfile
+            saveProfile()
+        }
     }
 
-    /// The photo files the pieces use: <id>.jpg always, <id>.png when cut out.
-    func photoFileNames() -> [String] {
-        items.flatMap(\.photos).flatMap { photo -> [String] in
+    /// The photo files the pieces use (<id>.jpg always, <id>.png when cut out) and, when asked,
+    /// the pictures kept for inspiration (a server before 0.13 does not know them).
+    func photoFileNames(inspirations withLooks: Bool = true) -> [String] {
+        let pieces = items.flatMap(\.photos).flatMap { photo -> [String] in
             let base = photo.id.uuidString
             return photo.hasCutout ? [base + ".jpg", base + ".png"] : [base + ".jpg"]
         }
+        return withLooks ? pieces + inspirations.map(\.fileName) : pieces
     }
 
     private func photoFile(_ name: String) -> URL { photos.appendingPathComponent(name) }

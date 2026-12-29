@@ -28,6 +28,9 @@ struct Conditions: Equatable {
 struct Taste: Equatable {
     var dirty: Set<Item.ID> = []
     var affinity: [Item.ID: Int] = [:]
+    /// The colors that suit the person near the face, and the ones that do not (see ColorMatch).
+    var good: Set<String> = []
+    var avoid: Set<String> = []
 
     static let none = Taste()
 }
@@ -137,6 +140,10 @@ enum Stylist {
             s += 0.4  // never worn: give it a go
         }
         if item.favorite { s += 0.3 }
+        // Near the face, a color that suits the person is a little better and one that does not a little worse.
+        if ColorMatch.nearFace.contains(item.category), let color = item.colors.first {
+            if taste.good.contains(color) { s += 0.3 } else if taste.avoid.contains(color) { s -= 0.3 }
+        }
         return s
     }
 

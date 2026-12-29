@@ -349,7 +349,7 @@ struct ItemDetailView: View {
     /// Outfits around this piece: the app's own at once, the AI's when asked.
     @ViewBuilder private func pairings(_ item: Item) -> some View {
         let own = Stylist.pairings(for: item, items: closet.items, lastWorn: closet.lastWorn, conditions: weather.today,
-                                   taste: Taste(dirty: Set(closet.laundry.map(\.id)), affinity: Care.affinity(closet.wears)))
+                                   taste: closet.taste)
         if !own.isEmpty || ai.canTalk {
             Panel("Abbinamenti") {
                 if !aiIdeas.isEmpty {
