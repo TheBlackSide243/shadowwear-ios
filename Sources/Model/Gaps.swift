@@ -112,7 +112,8 @@ enum Gaps {
         // One pair of shoes for everything.
         if shoes.count == 1 && bases >= 4 {
             let had = shoes.first?.colors.first
-            let color = ["white", "black", "brown"].first { $0 != had }
+            let neutrals: [String] = ["white", "black", "brown"]
+            let color: String? = neutrals.first { $0 != had }
             gaps.append(Gap(category: .shoes, color: color, reason: .shoes, unlocks: bases, with: sample(tops + dresses),
                             score: Double(bases) * 0.6))
         }
