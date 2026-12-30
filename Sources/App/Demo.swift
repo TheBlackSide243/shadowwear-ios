@@ -25,7 +25,8 @@ enum Demo {
         case "today": .today
         case "outfits", "outfit", "compose": .outfits
         case "diary": .diary
-        case "more", "stylist", "packing", "tripform", "packpick", "laundry", "season", "clearout", "wishlist", "stats", "ai", "selfie", "mixer", "remake": .more
+        case "more", "stylist", "packing", "tripform", "packpick", "laundry", "season", "clearout", "wishlist", "stats", "ai", "selfie", "mixer", "remake",
+             "tryon", "colors", "gaps", "sizes", "inspiration", "compare", "challenges": .more
         default: .closet
         }
     }
@@ -44,6 +45,13 @@ enum Demo {
         case "selfie": .selfie
         case "mixer": .mixer
         case "remake": .remake
+        case "tryon": .tryOn
+        case "colors": .colors
+        case "gaps": .gaps
+        case "sizes": .sizes
+        case "inspiration": .inspiration
+        case "compare": .compare
+        case "challenges": .challenges
         default: nil
         }
     }
@@ -136,7 +144,126 @@ enum Demo {
         scarf.category = .accessory
         closet.add(scarf)
         if screen == "packing" || screen == "packpick" { demoTrip(closet, ids: ids) }
+        switch screen {
+        case "inspiration":
+            for (index, look) in looks.enumerated() {
+                closet.addInspiration(lookPhoto(look.background, look.shapes), board: String(localized: String.LocalizationValue(look.board)),
+                                      note: index == 0 ? String(localized: "La giacca sopra la maglietta: da provare.") : "")
+            }
+        case "colors":
+            var colors = ColorSeason.autumn.profile
+            colors.byAI = true
+            colors.note = String(localized: "Pelle dal sottotono caldo, occhi nocciola e capelli castani con riflessi dorati: i colori caldi e profondi ti illuminano il viso.")
+            closet.updateProfile { $0.colors = colors }
+        case "sizes":
+            closet.updateProfile { profile in
+                profile.sizes = [SizeNote(brand: "Vetta", category: .outerwear, size: "L"), SizeNote(brand: "", category: .shoes, size: "43")]
+            }
+        case "challenges":
+            // A whole week in the diary, a challenge under way and one won some time ago.
+            for daysAgo in [0, 4, 7] {
+                guard let date = calendar.date(byAdding: .day, value: -daysAgo, to: now) else { continue }
+                closet.wear([2, 9, 4].compactMap { ids[$0] }, on: date)
+            }
+            let day = { (ago: Int) in Day.key(calendar.date(byAdding: .day, value: -ago, to: now) ?? now) }
+            var won = ChallengeRun(kind: Challenge.rescue.rawValue, started: day(60), goal: 5)
+            won.won = true
+            won.ended = day(41)
+            closet.updateProfile { $0.challenges = [won, ChallengeRun(kind: Challenge.capsule.rawValue, started: day(4))] }
+        default: break
+        }
         return closet
+    }
+
+    /// Two links already sent, for the picture of "Quale dei due?": one with votes, one just made.
+    @MainActor static func polls(_ closet: Closet) -> [Poll] {
+        let outfits = closet.outfits
+        guard outfits.count >= 3 else { return [] }
+        func side(_ outfit: Outfit) -> Poll.Side { Poll.Side(name: outfit.displayName, items: outfit.items) }
+        return [
+            Poll(id: "demo-1", token: "demo", question: String(localized: "Per l'aperitivo di venerdì?"), a: side(outfits[1]), b: side(outfits[2]),
+                 votes: Poll.Votes(a: 5, b: 2), created: Date(), expires: Date().addingTimeInterval(5 * 86_400)),
+        ]
+    }
+
+    /// A person standing, drawn: the photo of "Provalo addosso" in the pictures.
+    @MainActor static func person() -> UIImage {
+        let size = CGSize(width: 900, height: 1200)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: size, format: format).image { context in
+            rgb(206, 200, 190).setFill()
+            context.fill(CGRect(origin: .zero, size: size))
+            rgb(186, 180, 170).setFill()
+            context.fill(CGRect(x: 0, y: 980, width: 900, height: 220))
+            let skin = rgb(226, 184, 150)
+            skin.setFill()
+            UIBezierPath(ovalIn: CGRect(x: 380, y: 120, width: 140, height: 170)).fill()
+            UIBezierPath(roundedRect: CGRect(x: 425, y: 270, width: 50, height: 60), cornerRadius: 14).fill()
+            rgb(70, 50, 40).setFill()
+            UIBezierPath(roundedRect: CGRect(x: 372, y: 104, width: 156, height: 84), cornerRadius: 60).fill()
+            // A plain grey vest and shorts: what the service is asked to change.
+            rgb(150, 152, 158).setFill()
+            poly([(330, 320), (570, 320), (600, 640), (300, 640)]).fill()
+            rgb(88, 92, 104).setFill()
+            poly([(305, 630), (595, 630), (610, 820), (462, 820), (450, 700), (438, 820), (290, 820)]).fill()
+            skin.setFill()
+            UIBezierPath(roundedRect: CGRect(x: 262, y: 330, width: 56, height: 330), cornerRadius: 26).fill()
+            UIBezierPath(roundedRect: CGRect(x: 582, y: 330, width: 56, height: 330), cornerRadius: 26).fill()
+            UIBezierPath(roundedRect: CGRect(x: 318, y: 810, width: 100, height: 250), cornerRadius: 36).fill()
+            UIBezierPath(roundedRect: CGRect(x: 482, y: 810, width: 100, height: 250), cornerRadius: 36).fill()
+            rgb(244, 244, 240).setFill()
+            UIBezierPath(roundedRect: CGRect(x: 296, y: 1040, width: 140, height: 56), cornerRadius: 22).fill()
+            UIBezierPath(roundedRect: CGRect(x: 464, y: 1040, width: 140, height: 56), cornerRadius: 22).fill()
+        }
+    }
+
+    /// The outfits "seen around" on the boards, each a drawing on a background of its own.
+    private static let looks: [(board: String, background: UIColor, shapes: [(Shape, UIColor, CGRect)])] = [
+        ("Autunno", rgb(196, 204, 214), [
+            (.jeans, rgb(70, 110, 170), CGRect(x: 250, y: 520, width: 400, height: 467)),
+            (.tee, rgb(244, 243, 238), CGRect(x: 215, y: 150, width: 470, height: 548)),
+            (.jacket, rgb(40, 52, 96), CGRect(x: 165, y: 120, width: 570, height: 665)),
+            (.sneaker, rgb(128, 84, 52), CGRect(x: 310, y: 930, width: 280, height: 327)),
+        ]),
+        ("Autunno", rgb(214, 200, 180), [
+            (.chinos, rgb(60, 54, 48), CGRect(x: 250, y: 520, width: 400, height: 467)),
+            (.sweater, rgb(150, 70, 44), CGRect(x: 190, y: 140, width: 520, height: 607)),
+            (.sneaker, rgb(240, 240, 236), CGRect(x: 310, y: 930, width: 280, height: 327)),
+        ]),
+        ("Ufficio", rgb(188, 196, 190), [
+            (.chinos, rgb(212, 190, 152), CGRect(x: 250, y: 520, width: 400, height: 467)),
+            (.shirt, rgb(168, 196, 226), CGRect(x: 200, y: 140, width: 500, height: 583)),
+            (.sneaker, rgb(92, 60, 40), CGRect(x: 310, y: 930, width: 280, height: 327)),
+        ]),
+        ("Estate", rgb(226, 214, 190), [
+            (.dress, rgb(52, 120, 104), CGRect(x: 190, y: 150, width: 520, height: 607)),
+            (.bag, rgb(150, 100, 60), CGRect(x: 560, y: 560, width: 300, height: 350)),
+            (.sneaker, rgb(244, 244, 240), CGRect(x: 310, y: 930, width: 280, height: 327)),
+        ]),
+        ("Ufficio", rgb(204, 204, 212), [
+            (.jeans, rgb(40, 44, 60), CGRect(x: 250, y: 520, width: 400, height: 467)),
+            (.sweater, rgb(232, 226, 210), CGRect(x: 190, y: 140, width: 520, height: 607)),
+            (.jacket, rgb(96, 100, 92), CGRect(x: 165, y: 120, width: 570, height: 665)),
+            (.sneaker, rgb(30, 30, 34), CGRect(x: 310, y: 930, width: 280, height: 327)),
+        ]),
+        ("Estate", rgb(190, 210, 222), [
+            (.chinos, rgb(236, 230, 214), CGRect(x: 250, y: 520, width: 400, height: 467)),
+            (.tee, rgb(214, 96, 60), CGRect(x: 215, y: 150, width: 470, height: 548)),
+            (.cap, rgb(40, 52, 96), CGRect(x: 330, y: -60, width: 240, height: 280)),
+            (.sneaker, rgb(244, 244, 240), CGRect(x: 310, y: 930, width: 280, height: 327)),
+        ]),
+    ]
+
+    private static func lookPhoto(_ background: UIColor, _ shapes: [(Shape, UIColor, CGRect)]) -> UIImage {
+        let size = CGSize(width: 900, height: 1200)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: size, format: format).image { context in
+            background.setFill()
+            context.fill(CGRect(origin: .zero, size: size))
+            for (shape, color, rect) in shapes { draw(shape, color: color).draw(in: rect) }
+        }
     }
 
     /// A weekend in Lisbon with its forecast, already half packed.

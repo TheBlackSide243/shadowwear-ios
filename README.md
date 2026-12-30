@@ -132,6 +132,13 @@ può essere quella del server, Apple Intelligence sull'iPhone o un tuo servizio 
 - **Mixer**: sopra, sotto e scarpe in tre strisce da scorrere, e l'outfit si compone davanti a te. *Mescola* ne propone uno a caso con colori che stanno bene insieme, il lucchetto tiene fermo il capo che ti piace mentre cambi il resto. Puoi aggiungere le strisce di giacca, borsa e accessorio, o un vestito al posto di sopra e sotto.
 - **Stylist**, con l'IA: scrivi dove vai o cosa devi fare (*Stasera ho una cena elegante*), anche dalla schermata Oggi, e ti prepara l'outfit con i tuoi capi, il meteo e l'ora. L'outfit lo vedi composto: *Lo metto oggi*, *Salva* o *Un'altra*.
 - **Selfie dell'outfit** e **Rifallo con i miei**, con l'IA: scegli la foto o lo screenshot di un outfit che ti piace e l'IA lo rifà con i capi del tuo armadio. Quello che ti manca lo metti tra le cose da comprare.
+- **Ispirazioni**: le foto e gli screenshot degli outfit che vedi in giro, divisi in bacheche tue. Da ognuno, *Rifallo con i miei*.
+- **Quale dei due?**: due outfit uno accanto all'altro, da mandare come immagine. Con il server diventa un link: chi lo apre vede solo quei due outfit e vota con un tocco, senza app e senza account. Il link vale una settimana.
+- **Sfide e trofei**: i giorni di fila nel diario, quattro sfide con il tuo armadio (un mese senza comprare, rimetti i capi dimenticati, una settimana con dieci capi, mai lo stesso outfit) e i trofei che prendi usando l'app.
+- **I tuoi colori**: la tua stagione di colori, scelta da te o letta dall'IA in un selfie che non viene salvato. Vedi quali colori ti stanno bene vicino al viso, quanti dei tuoi capi ci stanno dentro, e nelle idee del giorno quei capi pesano un po' di più.
+- **Cosa ti manca**: i capi che, aggiunti, farebbero più outfit nuovi con quello che hai già. Senza IA: conta tipi e colori. Con un tocco vanno tra le cose da comprare.
+- **Le mie taglie**: la taglia che porti di solito per ogni tipo di capo e, marca per marca, quelle che vestono diverso. Si leggono dai capi e puoi aggiungerne a mano.
+- **Provalo addosso**: una tua foto e un outfit, e un servizio che crea immagini te lo disegna addosso. Serve un servizio di quelli compatibili con OpenAI (`images/edits`), impostato sul sito del server o nell'app; Ollama non lo fa. La tua foto resta sul telefono e parte solo quando lo chiedi.
 - Gli outfit si condividono come immagine.
 
 **Server sulla NAS** (facoltativo)
@@ -139,7 +146,10 @@ può essere quella del server, Apple Intelligence sull'iPhone o un tuo servizio 
 - **L'IA del server**: il modello di visione del tuo Ollama, per tutte le funzioni IA dell'app.
 - Anche la lista di cose da comprare è sincronizzata. Il sito ha le stesse sezioni dell'app: **Oggi** con l'idea
   del giorno e il meteo, Armadio, Outfit, Diario, **Stylist**, **Rifallo con i miei**, **Mixer**, **Valigia**, **Da lavare**, **Cambio di stagione**,
-  **Pulizia dell'armadio**, **Cosa comprare** e **Statistiche**. Solo il selfie e il taglio dello sfondo restano sul telefono.
+  **Pulizia dell'armadio**, **Cosa comprare**, **Cosa ti manca**, **Le mie taglie**, **Statistiche**, **Ispirazioni**, **Quale dei due?**,
+  **Provalo addosso**, **I tuoi colori** e **Sfide e trofei**. Solo il selfie e il taglio dello sfondo restano sul telefono.
+- Anche ispirazioni, taglie, sfide e colori sono sincronizzati. La pagina dove si vota un **Quale dei due?** è l'unica aperta
+  a chi non ha l'accesso: mostra i due outfit di quel link e nient'altro.
 - Sul sito gli stessi **cinque temi** dell'app (Impostazioni → Aspetto), scelti per ogni browser.
 - Il meteo del sito arriva da [Open-Meteo](https://open-meteo.com) attraverso il server, che gli manda solo il nome
   della città cercata e la sua posizione arrotondata.
@@ -271,6 +281,13 @@ right column), from the iOS simulator with drawn sample pieces.
 - **Mixer**: tops, bottoms and shoes as three strips to swipe, and the outfit comes together in front of you. *Shuffle* proposes one by chance with colors that go together, the lock keeps the piece you like while you change the rest. You can add the strips of jacket, bag and accessory, or a dress instead of top and bottom.
 - **Stylist**, with AI: write where you are going or what you have to do (*I have a smart dinner tonight*), from the Today screen too, and it puts the outfit together from your pieces, the weather and the hour. You see the outfit put together: *I'll wear it today*, *Save* or *Another*.
 - **Outfit selfie** and **Remake it with mine**, with AI: choose the photo or the screenshot of an outfit you like and the AI makes it again with the pieces in your closet. What you are missing goes among the things to buy.
+- **Inspirations**: the photos and screenshots of the outfits you see around, on boards of your own. From each one, *Remake it with mine*.
+- **Which of the two?**: two outfits side by side, to send as a picture. With the server it becomes a link: whoever opens it sees only those two outfits and votes with a tap, with no app and no account. The link lasts a week.
+- **Challenges and trophies**: the days in a row in the diary, four challenges with your closet (a month without buying, wear the forgotten pieces again, a week with ten pieces, never the same outfit) and the trophies you earn by using the app.
+- **Your colors**: your color season, chosen by you or read by the AI in a selfie that is not saved. You see which colors suit you near the face, how many of your pieces are among them, and in the ideas of the day those pieces weigh a little more.
+- **What you are missing**: the pieces that, added, would make the most new outfits with what you already have. No AI: it counts kinds and colors. One tap puts them among the things to buy.
+- **My sizes**: the size you usually wear for each kind of piece and, brand by brand, the ones that fit differently. Read from your pieces, and you can add more by hand.
+- **Try it on**: a photo of you and an outfit, and a service that makes pictures draws it on you. It takes an OpenAI-compatible service (`images/edits`), set on the server's site or in the app; Ollama does not do it. Your photo stays on the phone and leaves only when you ask.
 - Outfits can be shared as a picture.
 
 **Server on your NAS** (optional)
@@ -279,7 +296,10 @@ right column), from the iOS simulator with drawn sample pieces.
 - **The server's AI**: the vision model of your Ollama, for all the AI features of the app.
 - The list of things to buy is synced too. The site has the same sections as the app: **Today** with the idea of
   the day and the weather, Closet, Outfits, Diary, **Stylist**, **Remake it with mine**, **Mixer**, **Suitcase**, **To wash**, **Change of season**,
-  **Closet clear-out**, **To buy** and **Statistics**. Only the selfie and removing the background stay on the phone.
+  **Closet clear-out**, **To buy**, **What you are missing**, **My sizes**, **Statistics**, **Inspirations**, **Which of the two?**,
+  **Try it on**, **Your colors** and **Challenges and trophies**. Only the selfie and removing the background stay on the phone.
+- Inspirations, sizes, challenges and colors are synced too. The page where a **Which of the two?** is voted is the only one open
+  to people without a sign-in: it shows the two outfits of that link and nothing else.
 - On the site the same **five looks** as the app (Settings → Look), chosen per browser.
 - The site's weather comes from [Open-Meteo](https://open-meteo.com) through the server, which sends it only the
   name of the town searched for and its rounded position.

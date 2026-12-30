@@ -12,6 +12,7 @@ struct AISettingsView: View {
 
     @State private var url = ""
     @State private var key = ""
+    @State private var imageModel = ""
     @State private var models: [String] = []
     @State private var testing = false
     @State private var message: String?
@@ -93,6 +94,7 @@ struct AISettingsView: View {
         .onAppear {
             url = ai.config.customURL
             key = ai.apiKey
+            imageModel = ai.config.imageModel
             if firstRun, !ai.config.chosen {
                 // A sensible start: the server's AI when connected, Apple's when the iPhone has it.
                 let start: AIProvider = sync.isOn ? .server : (AIService.deviceAvailable ? .device : .off)
@@ -177,6 +179,13 @@ struct AISettingsView: View {
             }
             Text("L'indirizzo di Ollama e il modello di tutti si scelgono sul sito del server, in Impostazioni → IA. Qui puoi scegliere un altro modello dello stesso Ollama solo per questo iPhone: per le foto serve uno che vede le immagini (👁).")
                 .font(.caption).foregroundStyle(Theme.sub)
+            HStack(spacing: 8) {
+                StatusDot(color: sync.aiImages ? Theme.good : Theme.sub)
+                Text(LocalizedStringKey(sync.aiImages ? "Provalo addosso: servizio immagini pronto" : "Provalo addosso: nessun servizio immagini"))
+                    .font(.subheadline).foregroundStyle(Theme.text)
+            }
+            Text("Per «Provalo addosso» serve un servizio che crea immagini (Ollama non lo fa): si imposta sul sito del server, in Impostazioni → IA.").prose()
+                .font(.caption).foregroundStyle(Theme.sub)
         }
         .task(id: sync.isOn) { await loadServerModels() }
     }
@@ -227,6 +236,10 @@ struct AISettingsView: View {
                 Text("Per le foto serve un modello che vede le immagini (per esempio gemma3, qwen2.5vl, llava o gpt-4o-mini). Per scrivere va bene lo stesso: lascia «Uguale» se ne usi uno solo.")
                     .font(.caption).foregroundStyle(Theme.sub)
             }
+            Field(title: "Modello che crea immagini (facoltativo)", text: $imageModel, prompt: "gpt-image-1", keyboard: .asciiCapable)
+                .onSubmit(saveCustom)
+            Text("Serve solo per «Provalo addosso»: un modello che disegna a partire da più foto, come gpt-image-1 di OpenAI. Ollama non ne ha.").prose()
+                .font(.caption).foregroundStyle(Theme.sub)
         }
     }
 
@@ -250,7 +263,10 @@ struct AISettingsView: View {
     }
 
     private func saveCustom() {
-        ai.update { $0.customURL = url.trimmingCharacters(in: .whitespacesAndNewlines) }
+        ai.update {
+            $0.customURL = url.trimmingCharacters(in: .whitespacesAndNewlines)
+            $0.imageModel = imageModel.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
         ai.apiKey = key
     }
 

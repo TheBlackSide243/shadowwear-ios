@@ -8,6 +8,8 @@ import {
   packingPlan, packingReminders, rainy, readable, recapYears, seasonSwap, seasonsOf, seedFor, spending, stats, suggestions,
   up, warmthOf, yearRecap,
   MIX_EXTRAS, REMAKE_LIMIT, aiObject, mixKinds, mixPieces, mixShuffle, outfitNameFor, remakeRead, stylistAnswer, wearable,
+  CHALLENGES, COLOR_SEASONS, GAP_MINIMUM, SIZE_KINDS, TRYON_LIMIT, boards, challengeState, cleanSize, colorSplit, colorsRead, gaps, looksOn,
+  openChallenge, rescueGoal, seasonOf, settleChallenges, sizeBrands, streak, trophies, tryOnPieces, tryOnPrompt, usualSizes,
 } from './logic.mjs';
 
 const IT = (navigator.language || 'it').toLowerCase().startsWith('it');
@@ -271,6 +273,201 @@ const EN = {
   "Nell'armadio non c'è niente di questo tipo.": 'There is nothing of this kind in the closet.',
   'Per salvarlo servono almeno due capi tuoi.': 'Saving it takes at least two pieces of yours.',
   'Da un outfit visto in una foto.': 'From an outfit seen in a photo.', 'Rifatto da una foto.': 'Remade from a photo.',
+  // 0.13: inspirations, challenges and trophies, sizes, what is missing, colors, which of the two, try it on.
+  'Ispirazioni': 'Inspirations',
+  'Tutte': 'All',
+  'Nessuna bacheca': 'No board',
+  'Ispirazione': 'Inspiration',
+  'Nessuna ispirazione': 'No inspirations yet',
+  'Per esempio Estate, Ufficio, Matrimonio di Giulia.': 'For example Summer, Office, Julia\'s wedding.',
+  'Cosa ti piace di questo outfit?': 'What do you like about this outfit?',
+  'Eliminare questa foto?': 'Delete this photo?',
+  'Nome della bacheca': 'Board name',
+  'Da dove viene (link)': 'Where it comes from (link)',
+  'Apri il link': 'Open the link',
+  'Un mese senza comprare': 'A month without buying',
+  'Trenta giorni senza aggiungere capi nuovi all\'armadio.': 'Thirty days without adding new pieces to the closet.',
+  'Rimetti i capi dimenticati': 'Wear the forgotten pieces again',
+  'In trenta giorni rimetti i capi che non indossi da almeno due mesi.': 'In thirty days, wear again the pieces you have not worn for at least two months.',
+  'Una settimana con 10 capi': 'A week with 10 pieces',
+  'Sette giorni nel diario usando in tutto dieci capi, scarpe e accessori a parte.': 'Seven days in the diary using ten pieces in all, shoes and accessories aside.',
+  'Mai lo stesso outfit': 'Never the same outfit',
+  'Quattordici giorni nel diario senza ripetere lo stesso abbinamento.': 'Fourteen days in the diary without repeating the same combination.',
+  'Si parte': 'Off we go',
+  'Il primo giorno nel diario.': 'The first day in the diary.',
+  'Una settimana di fila': 'A week in a row',
+  'Sette giorni di seguito nel diario.': 'Seven days running in the diary.',
+  'Un mese di fila': 'A month in a row',
+  'Trenta giorni di seguito nel diario.': 'Thirty days running in the diary.',
+  'Cento giorni': 'A hundred days',
+  'Cento giorni di seguito nel diario.': 'A hundred days running in the diary.',
+  'Armadio in ordine': 'Closet in order',
+  'Venticinque capi nell\'armadio.': 'Twenty-five pieces in the closet.',
+  'Tutto catalogato': 'Everything catalogued',
+  'Cento capi nell\'armadio.': 'A hundred pieces in the closet.',
+  'Dieci outfit': 'Ten outfits',
+  'Dieci outfit salvati.': 'Ten outfits saved.',
+  'Trenta volte': 'Thirty times',
+  'Un capo messo trenta giorni.': 'A piece worn on thirty days.',
+  'Niente che dorme': 'Nothing asleep',
+  'Otto capi su dieci messi negli ultimi tre mesi.': 'Eight pieces in ten worn in the last three months.',
+  'Ripagato': 'Paid for itself',
+  'Un capo che costa un euro a uso, o meno.': 'A piece that costs one euro a wear, or less.',
+  'So cosa mi piace': 'I know what I like',
+  'Venti giorni con il pollice su o giù.': 'Twenty days with a thumbs up or down.',
+  'Cinque sfide': 'Five challenges',
+  'Cinque sfide vinte.': 'Five challenges won.',
+  'Sfida vinta.': 'Challenge won.',
+  'ultimo giorno': 'last day',
+  'Lasciare questa sfida?': 'Leave this challenge?',
+  'Quello che hai fatto finora non viene contato. Puoi ricominciarla quando vuoi.': 'What you did so far is not counted. You can start it again whenever you like.',
+  'Non hai abbastanza capi dimenticati per questa sfida: li stai già mettendo tutti.': 'You do not have enough forgotten pieces for this challenge: you are already wearing them all.',
+  'Lascia': 'Leave',
+  'Inizia': 'Start',
+  'Sfide e trofei': 'Challenges and trophies',
+  'giorno di fila nel diario': 'day in a row in the diary',
+  'giorni di fila nel diario': 'days in a row in the diary',
+  'il tuo record': 'your best',
+  'Segna nel diario cosa indossi oggi per non interromperla.': 'Log what you wear today in the diary to keep it going.',
+  'Segna nel diario cosa indossi oggi: la serie parte da qui.': 'Log what you wear today in the diary: the streak starts here.',
+  'Sfide': 'Challenges',
+  'Raggiunto': 'Reached',
+  'Sfide finite': 'Past challenges',
+  'Vuota: la tua taglia di sempre': 'Empty: your usual size',
+  'Aggiungi una taglia': 'Add a size',
+  'Senza marca è la taglia che porti di solito per quel tipo di capo: le marche che vestono diverso vengono segnate.': 'Without a brand it is the size you usually wear for that kind of piece: the brands that fit differently are marked.',
+  'scritta da te': 'written by you',
+  'Diversa da quella che porti di solito': 'Not the size you usually wear',
+  'Nessuna marca con questo nome.': 'No brand with this name.',
+  'Cerca una marca': 'Search a brand',
+  'Le mie taglie': 'My sizes',
+  'Nessuna taglia ancora': 'No sizes yet',
+  'Di solito porti': 'You usually wear',
+  'Cambia la taglia di sempre': 'Change your usual size',
+  'da 1 capo': 'from 1 piece',
+  'Marca per marca': 'Brand by brand',
+  'Non ne hai ancora: è il primo capo da prendere.': 'You have none yet: it is the first piece to get.',
+  'Un colore che non hai e che sta bene con tanti dei tuoi capi.': 'A color you do not have, that goes with many of your pieces.',
+  'Hai molte più maglie che pantaloni: uno in più qui fa tanti outfit nuovi.': 'You have many more tops than bottoms: one more here makes many new outfits.',
+  'Hai molti più pantaloni che maglie: una in più qui fa tanti outfit nuovi.': 'You have many more bottoms than tops: one more here makes many new outfits.',
+  'Hai un solo paio di scarpe per tutto: un secondo cambia ogni outfit.': 'You have one pair of shoes for everything: a second one changes every outfit.',
+  'Non hai niente di adatto a questa stagione da mettere sopra.': 'You have no top that suits this season.',
+  'Non hai niente di elegante: una camicia chiara risolve cene e colloqui.': 'You have nothing dressed up: a light shirt takes care of dinners and interviews.',
+  'Cosa ti manca': 'What you are missing',
+  '1 abbinamento nuovo': '1 new combination',
+  'Calda, chiara e luminosa': 'Warm, light and bright',
+  'Fredda, chiara e morbida': 'Cool, light and soft',
+  'Calda, profonda e terrosa': 'Warm, deep and earthy',
+  'Fredda, profonda e netta': 'Cool, deep and crisp',
+  'Nella foto non ho visto bene il viso: riprova con un selfie alla luce del giorno, senza filtri.': 'I could not see the face well in the photo: try again with a selfie in daylight, with no filters.',
+  'I tuoi colori': 'Your colors',
+  'Ci sono colori che vicino al viso ti illuminano e altri che ti spengono: dipende da pelle, occhi e capelli. Scoprili con un selfie, o scegli tu la tua stagione.': 'Some colors light up your face and others dull it: it depends on your skin, eyes and hair. Find yours with a selfie, or choose your season yourself.',
+  'Scoprili con un selfie': 'Find them with a selfie',
+  'Alla luce del giorno, senza filtri e senza trucco pesante. Il selfie non viene salvato.': 'In daylight, with no filters and no heavy make-up. The selfie is not saved.',
+  'Per il selfie serve un\'IA che guarda le foto. Senza, scegli la stagione qui sotto.': 'The selfie needs an AI that looks at photos. Without one, choose the season below.',
+  'L\'IA guarda pelle, occhi e capelli…': 'The AI looks at skin, eyes and hair…',
+  'Oppure scegli tu': 'Or choose yourself',
+  'Ti stanno bene': 'They suit you',
+  'Meglio lontano dal viso': 'Better away from the face',
+  'Nel tuo armadio': 'In your closet',
+  'di quello che porti vicino al viso è nei tuoi colori': 'of what you wear near your face is in your colors',
+  'Contano maglie, vestiti e giacche: pantaloni, scarpe e borse stanno lontano dal viso e vanno bene di ogni colore. Nelle idee del giorno i capi nei tuoi colori pesano un po\' di più.': 'Tops, dresses and jackets count: trousers, shoes and bags are far from the face and work in any color. In the ideas of the day the pieces in your colors weigh a little more.',
+  'Prima salva un outfit': 'Save an outfit first',
+  'Chiudere questo link?': 'Close this link?',
+  'Chi lo apre non potrà più votare, e i voti vengono cancellati.': 'Whoever opens it will not be able to vote any more, and the votes are deleted.',
+  'Scegli l\'outfit': 'Pick the outfit',
+  'Per la cena di sabato?': 'For Saturday\'s dinner?',
+  'Quale dei due?': 'Which of the two?',
+  'Chiudi il link': 'Close the link',
+  'Servono due outfit': 'Two outfits are needed',
+  'Salva almeno due outfit: poi qui li metti a confronto.': 'Save at least two outfits: then you compare them here.',
+  'La domanda (se vuoi)': 'The question (if you like)',
+  'Crea il link per votare': 'Make the link to vote',
+  'Chi apre il link vede i due outfit e vota, senza app e senza account. Vede solo questi capi, non il resto dell\'armadio.': 'Whoever opens the link sees the two outfits and votes, with no app and no account. They see only these pieces, not the rest of the closet.',
+  'I tuoi link': 'Your links',
+  'Provalo addosso': 'Try it on',
+  'Foto non leggibile.': 'The photo cannot be read.',
+  'La tua foto': 'Your photo',
+  'Cambia la tua foto': 'Change your photo',
+  'Scegli la tua foto': 'Choose your photo',
+  'Intera, in piedi, di fronte': 'Full length, standing, facing',
+  'Cambia l\'outfit': 'Change the outfit',
+  'Lo disegno…': 'Drawing it…',
+  'I capi di questo outfit non hanno foto.': 'The pieces of this outfit have no photos.',
+  'Tu con l\'outfit addosso': 'You wearing the outfit',
+  'Ispirazione e sfide': 'Inspiration and challenges',
+  'Foto aggiunta alle ispirazioni.': 'Photo added to the inspirations.',
+  'foto aggiunte alle ispirazioni.': 'photos added to the inspirations.',
+  'Gli outfit che vedi in giro, sulle tue bacheche: da ognuno lo rifai con i tuoi capi.': 'The outfits you see around, on your boards: from each one you remake it with your pieces.',
+  'Tieni qui gli outfit che vedi in giro: uno screenshot o una foto. Scegli le foto, incollale (Ctrl+V) o trascinale qui: poi le dividi in bacheche e le rifai con i tuoi capi.': 'Keep here the outfits you see around: a screenshot or a photo. Choose the photos, paste them (Ctrl+V) or drop them here: then you sort them into boards and remake them with your pieces.',
+  'Per rifare un outfit serve l\'IA: si imposta nelle impostazioni del sito.': 'Remaking an outfit takes the AI: set it up in the settings of the site.',
+  'Nota': 'Note',
+  'giorni rimasti': 'days left',
+  'Giorno': 'Day',
+  'capi su': 'pieces of',
+  'giorni su': 'days of', 'giorno su': 'day of', 'capo su': 'piece of',
+  'con': 'with',
+  'da': 'from',
+  'I giorni di fila nel diario, le sfide con il tuo armadio e i trofei che hai preso.': 'The days in a row in the diary, the challenges with your closet and the trophies you have earned.',
+  'Trofei': 'Trophies',
+  'Vinta il': 'Won on',
+  'Non riuscita, finita il': 'Not made, ended on',
+  'Scrivi la taglia.': 'Write the size.',
+  'Tipo di capo': 'Kind of piece',
+  'Le taglie dei tuoi capi, marca per marca: quando compri sai subito quale prendere.': 'The sizes of your pieces, brand by brand: when you shop you know which one to take.',
+  'Scrivi marca e taglia nella scheda dei tuoi capi, oppure aggiungine una a mano.': 'Write brand and size in the details of your pieces, or add one by hand.',
+  'Le taglie segnate sono diverse da quella che porti di solito.': 'The marked sizes differ from the one you usually wear.',
+  'Da «Cosa ti manca»:': 'From “What is missing”:',
+  'I capi che, aggiunti all\'armadio, farebbero più outfit nuovi con quello che hai già. Senza IA: conta tipi e colori.': 'The pieces that, added to the closet, would make the most new outfits with what you already have. No AI: it counts kinds and colors.',
+  'abbinamenti nuovi': 'new combinations',
+  'Sta con': 'Goes with',
+  'Servono almeno quattro capi': 'It takes at least four pieces',
+  'Non ti manca niente di evidente': 'Nothing obvious is missing',
+  'Aggiungi qualche capo all\'armadio: poi qui vedi cosa lo completerebbe.': 'Add a few pieces to the closet: then you see here what would complete it.',
+  'Tipi e colori del tuo armadio si abbinano già bene tra loro.': 'The kinds and colors in your closet already go well together.',
+  'I colori che vicino al viso ti illuminano e quelli che ti spengono.': 'The colors that light you up near the face and the ones that dull you.',
+  'Togliere i tuoi colori?': 'Remove your colors?',
+  'Nessun capo con un colore da portare vicino al viso.': 'No piece with a color worn near the face.',
+  'Nei tuoi colori': 'In your colors',
+  'Meglio con qualcosa di tuo vicino al viso': 'Better with something of yours near the face',
+  'Link copiato: mandalo a chi vuoi.': 'Link copied: send it to whoever you like.',
+  'Il link per votare': 'The link to vote',
+  'Copialo e mandalo a chi vuoi.': 'Copy it and send it to whoever you like.',
+  'Indeciso tra due outfit? Mettili uno accanto all\'altro e manda il link: chi lo apre vota con un tocco.': 'Torn between two outfits? Put them side by side and send the link: whoever opens it votes with a tap.',
+  '1 voto': '1 vote',
+  'voti': 'votes',
+  'vale fino al': 'open until',
+  'Ancora nessun voto. Vale fino al': 'No votes yet. Open until',
+  'Copia il link': 'Copy the link',
+  'Aggiorna': 'Refresh',
+  'Un link vale una settimana.': 'A link lasts a week.',
+  'Il servizio delle immagini non ha mandato un\'immagine.': 'The picture service sent no picture.',
+  'Guarda come ti sta un outfit prima di metterlo: una tua foto, un outfit, e un servizio che crea immagini te lo disegna addosso.': 'See how an outfit looks on you before wearing it: a photo of you, an outfit, and a service that makes pictures draws it on you.',
+  'Serve un servizio che crea immagini': 'It takes a service that makes pictures',
+  'Scrivi il suo indirizzo e il modello nelle impostazioni del sito, sotto Intelligenza artificiale.': 'Write its address and the model in the settings of the site, under Artificial intelligence.',
+  'La tua foto resta in questa pagina e non viene salvata. Parte, insieme alle foto dei capi, solo quando premi «Provalo addosso», verso il servizio delle immagini impostato sul server.': 'Your photo stays in this page and is not saved. It leaves, with the photos of the pieces, only when you press “Try it on”, for the picture service set on the server.',
+  'Può volerci anche un minuto: lascia aperta questa pagina.': 'It can take a minute: keep this page open.',
+  'Mando': 'Sending',
+  'quelli con una foto, prima i vestiti e poi le scarpe, al massimo': 'the ones with a photo, clothes first and then shoes, at most',
+  'È un disegno fatto da un\'IA: dà un\'idea dell\'insieme, non della vestibilità. L\'immagine non viene salvata.': 'It is a drawing made by an AI: it gives an idea of the whole, not of the fit. The picture is not saved.',
+  'Già salvata: scrivi qui per cambiarla': 'Saved already: write here to change it',
+  'Solo se il servizio la chiede': 'Only if the service asks for one',
+  'Togli la chiave': 'Remove the key',
+  'Chiave tolta.': 'Key removed.',
+  'Per «Provalo addosso»': 'For “Try it on”',
+  'Un servizio che crea immagini da altre immagini, di quelli che parlano come OpenAI (images/edits). Ollama non lo fa. Vuoto: «Provalo addosso» resta spento.': 'A service that makes pictures from other pictures, of the kind that speaks like OpenAI (images/edits). Ollama does not do it. Empty: “Try it on” stays off.',
+  'Indirizzo del servizio': 'Address of the service',
+  'Modello delle immagini': 'Picture model',
+  'Chiave del servizio': 'Key of the service',
+  'Resta sul server: il sito e l\'app non la rileggono mai.': 'It stays on the server: the site and the app never read it back.',
+  'Scegli due outfit con almeno un capo ciascuno.': 'Choose two outfits with at least one piece each.',
+  'Hai troppi «Quale dei due?» aperti: eliminane uno.': 'You have too many “Which of the two?” open: delete one.',
+  'Il server non ha un servizio che crea immagini: impostalo nelle impostazioni del sito.': 'The server has no service that makes pictures: set it up in the settings of the site.',
+  'Foto non valida.': 'Invalid photo.',
+  'Manca la domanda.': 'The question is missing.',
+  'Non trovato.': 'Not found.',
+  'Indirizzo non valido: scrivi per esempio https://api.openai.com/v1': 'Invalid address: write for example https://api.openai.com/v1',
+  'Questo link non è più valido.': 'This link is no longer valid.',
 };
 
 function t(text) {
@@ -333,6 +530,14 @@ const state = {
   mix: { picked: {}, locked: [] },
   // An outfit seen in a photo: the photo (never sent anywhere but to the AI), its pieces and their matches.
   look: { photo: null, pieces: [], busy: false, error: '', saved: false, wished: [] },
+  // The pictures kept for inspiration and the board that is open (null: all, '': the ones on no board).
+  looks: [], board: null,
+  // The profile (sizes, challenges, colors), as the server keeps it.
+  profile: null, sizeQuery: '', colorsPick: false, colorsBusy: false, colorsError: '',
+  // "Quale dei due?": the two outfits chosen, the question and the links made so far.
+  compare: { a: null, b: null, question: '', polls: null, loading: false, busy: false, error: '' },
+  // "Provalo addosso": the photo of the person stays here, in the page, until it is closed.
+  tryon: { person: null, outfit: null, busy: false, error: '', result: null },
 };
 
 // ---------- helpers ----------
@@ -382,6 +587,14 @@ const ICONS = {
   photo: '<rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m4 17 4.8-4.3a1.5 1.5 0 0 1 2 0L14 15.5l1.7-1.5a1.5 1.5 0 0 1 2 0l2.8 2.6"/>',
   chart: '<path d="M4 20.5h16"/><rect x="5.5" y="11" width="3" height="7" rx="1"/><rect x="10.5" y="6" width="3" height="12" rx="1"/><rect x="15.5" y="13.5" width="3" height="4.5" rx="1"/>',
 };
+Object.assign(ICONS, {
+  bookmark: '<path d="M6.5 3.5h11a1 1 0 0 1 1 1V21l-6.5-4.2L5.5 21V4.5a1 1 0 0 1 1-1Z"/>',
+  trophy: '<path d="M8 4h8v5a4 4 0 0 1-8 0V4ZM8 6H4.5v1.5A3.5 3.5 0 0 0 8 11M16 6h3.5v1.5A3.5 3.5 0 0 1 16 11M12 13v4M8.5 20.5h7M10 17h4v3.5h-4z"/>',
+  flag: '<path d="M5.5 21V4M5.5 4.5h11l-2.2 4 2.2 4h-11"/>',
+  ruler: '<rect x="2.5" y="8" width="19" height="8" rx="1.5"/><path d="M6.5 8v3M10.5 8v4M14.5 8v3M18.5 8v4"/>',
+  split: '<rect x="3" y="4.5" width="7.5" height="15" rx="1.5"/><rect x="13.5" y="4.5" width="7.5" height="15" rx="1.5"/>',
+});
+
 const SVG = 'http://www.w3.org/2000/svg';
 
 function icon(name, cls = '') {
@@ -430,7 +643,13 @@ function h(tag, attrs = {}, ...children) {
 }
 
 function uuid() {
-  return crypto.randomUUID().toUpperCase();
+  if (crypto.randomUUID) return crypto.randomUUID().toUpperCase();
+  // Opened with the address of the NAS (no https) the browser has no randomUUID: the same id made by hand.
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const x = [...b].map((n) => n.toString(16).padStart(2, '0')).join('').toUpperCase();
+  return `${x.slice(0, 8)}-${x.slice(8, 12)}-${x.slice(12, 16)}-${x.slice(16, 20)}-${x.slice(20)}`;
 }
 
 /** Now as the app writes dates: with milliseconds. */
@@ -585,7 +804,16 @@ async function load() {
   state.outfits = data.outfits;
   state.wears = data.wears;
   state.wishes = data.wishes ?? [];
+  state.looks = data.inspirations ?? [];
+  state.profile = (Array.isArray(data.profile) ? data.profile[0] : data.profile) ?? null;
   state.photos = new Set(data.photos);
+  // A challenge that is over gets its result written, as on the iPhone.
+  const settled = settleChallenges(profile().challenges, state.items, state.wears);
+  if (settled) {
+    try {
+      state.profile = await api('PUT', `profile/${PROFILE_ID}`, { ...state.profile, ...profile(), challenges: settled });
+    } catch { /* the next time the closet is read */ }
+  }
   state.user = await api('GET', 'account').then((a) => a.user ?? '').catch(() => '');
 }
 
@@ -601,6 +829,7 @@ function render() {
     today: todayView, closet: closetView, outfits: outfitsView, diary: diaryView,
     stylist: stylistView, remake: remakeView, mixer: mixerView, packing: packingView, laundry: laundryView, season: seasonView, clearout: clearOutView,
     wishes: wishlistView, stats: statsView, settings: settingsView,
+    inspiration: inspirationView, compare: compareView, tryon: tryOnView, colors: colorsView, challenges: challengesView, gaps: gapsView, sizes: sizesView,
   };
   const toWash = laundry(state.items, state.wears).length;
   const item = ([key, label, symbol, count]) => h('button', {
@@ -614,7 +843,10 @@ function render() {
         h('nav', { class: 'nav-list' }, [['today', 'Oggi', 'sun'], ['closet', 'Armadio', 'shirt'], ['outfits', 'Outfit', 'grid'], ['diary', 'Diario', 'calendar']].map(item)),
         h('div', { class: 'nav-label' }, t('Strumenti')),
         h('nav', { class: 'nav-list', style: 'margin-top:0' }, [['stylist', 'Stylist', 'chat'], ['remake', 'Rifallo con i miei', 'photo'], ['mixer', 'Mixer', 'shuffle'], ['packing', 'Valigia', 'suitcase'], ['laundry', 'Da lavare', 'drop', toWash],
-          ['season', 'Cambio di stagione', 'leaf'], ['clearout', 'Pulizia dell\'armadio', 'box'], ['wishes', 'Cosa comprare', 'cart'], ['stats', 'Statistiche', 'chart']].map(item)),
+          ['season', 'Cambio di stagione', 'leaf'], ['clearout', 'Pulizia dell\'armadio', 'box'], ['wishes', 'Cosa comprare', 'cart'], ['gaps', 'Cosa ti manca', 'search'], ['sizes', 'Le mie taglie', 'ruler'], ['stats', 'Statistiche', 'chart']].map(item)),
+        h('div', { class: 'nav-label' }, t('Ispirazione e sfide')),
+        h('nav', { class: 'nav-list', style: 'margin-top:0' }, [['inspiration', 'Ispirazioni', 'bookmark'], ['compare', 'Quale dei due?', 'split'], ['tryon', 'Provalo addosso', 'user'],
+          ['colors', 'I tuoi colori', 'palette'], ['challenges', 'Sfide e trofei', 'trophy']].map(item)),
         h('div', { class: 'nav-label' }, t('Impostazioni')),
         h('nav', { class: 'nav-list', style: 'margin-top:0' }, item(['settings', 'Impostazioni', 'settings'])),
         h('div', { class: 'spacer' }),
@@ -1409,7 +1641,7 @@ function todayView() {
   const now = new Date();
   const today = dayKey(now);
   refreshWeather();
-  const ideas = suggestions({ items: state.items, outfits: state.outfits, wears: state.wears, conditions: todayConditions(), today: now, seed: seedFor(today) });
+  const ideas = suggestions({ items: state.items, outfits: state.outfits, wears: state.wears, conditions: todayConditions(), today: now, seed: seedFor(today), colors: profile().colors });
   const worn = state.wears.filter((w) => w.day === today);
   const toWash = laundry(state.items, state.wears).length;
   return h('div', {},
@@ -2256,6 +2488,25 @@ function aiPanel(ai) {
     const tryButton = h('button', { class: 'btn small', type: 'button' }, t('Prova'));
     const saveButton = h('button', { class: 'btn primary small', type: 'button' }, t('Salva'));
     let current = settings.aiModel || '';
+    // The service that makes pictures, for "Provalo addosso": an address, a model and, if it wants one, a key.
+    const imageURL = h('input', { type: 'text', placeholder: 'https://api.openai.com/v1', value: settings.imageURL || '' });
+    const imageModel = h('input', { type: 'text', placeholder: 'gpt-image-1', value: settings.imageModel || '' });
+    const imageKey = h('input', { type: 'password', autocomplete: 'new-password', placeholder: t(settings.imageKeySet ? 'Già salvata: scrivi qui per cambiarla' : 'Solo se il servizio la chiede') });
+    const dropKey = h('button', { class: 'btn small', type: 'button', hidden: !settings.imageKeySet }, t('Togli la chiave'));
+    for (const el of [imageURL, imageModel, imageKey]) {
+      el.setAttribute('spellcheck', 'false');
+      el.setAttribute('autocapitalize', 'none');
+    }
+    dropKey.onclick = async () => {
+      try {
+        await api('PUT', 'settings', { imageKey: '' });
+        dropKey.hidden = true;
+        imageKey.placeholder = t('Solo se il servizio la chiede');
+        toast(t('Chiave tolta.'));
+      } catch (error) {
+        toast(error.message, 5000);
+      }
+    };
 
     const fill = (models) => {
       select.replaceChildren(h('option', { value: '' }, '—'),
@@ -2292,10 +2543,16 @@ function aiPanel(ai) {
     const save = async () => {
       saveButton.disabled = true;
       try {
-        const saved = await api('PUT', 'settings', { ollamaURL: address.value.trim(), aiModel: select.value, language: lang.value });
+        const saved = await api('PUT', 'settings', { ollamaURL: address.value.trim(), aiModel: select.value, language: lang.value,
+          imageURL: imageURL.value.trim(), imageModel: imageModel.value.trim(), ...(imageKey.value.trim() ? { imageKey: imageKey.value.trim() } : {}) });
         current = saved.aiModel || '';
         address.value = saved.ollamaURL || '';
-        state.status.ai = { available: Boolean(saved.ollamaInUse), model: saved.aiModel || null };
+        imageURL.value = saved.imageURL || '';
+        imageModel.value = saved.imageModel || '';
+        imageKey.value = '';
+        dropKey.hidden = !saved.imageKeySet;
+        imageKey.placeholder = t(saved.imageKeySet ? 'Già salvata: scrivi qui per cambiarla' : 'Solo se il servizio la chiede');
+        state.status.ai = { available: Boolean(saved.ollamaInUse), model: saved.aiModel || null, images: Boolean(saved.imageURL && saved.imageModel) };
         toast(t('Salvato.'));
       } catch (error) {
         note.className = 'error small';
@@ -2316,6 +2573,11 @@ function aiPanel(ai) {
       note,
       field(t('Modello'), select, h('span', { class: 'sub small' }, t('Scegli un modello che vede le immagini (segnato con 👁).'))),
       field(t('Lingua delle descrizioni'), lang),
+      h('div', { class: 'sub-head' }, t('Per «Provalo addosso»')),
+      h('span', { class: 'sub small' }, t('Un servizio che crea immagini da altre immagini, di quelli che parlano come OpenAI (images/edits). Ollama non lo fa. Vuoto: «Provalo addosso» resta spento.')),
+      h('div', { class: 'two' }, field(t('Indirizzo del servizio'), imageURL), field(t('Modello delle immagini'), imageModel)),
+      field(t('Chiave del servizio'), h('div', { class: 'row' }, h('div', { class: 'grow' }, imageKey), dropKey),
+        h('span', { class: 'sub small' }, t('Resta sul server: il sito e l\'app non la rileggono mai.'))),
       h('div', { class: 'row' }, saveButton),
       h('span', { class: 'sub small' }, t('Questo è il modello di chi usa il server. Ogni iPhone può sceglierne un altro, o un\'altra IA, in Impostazioni → Intelligenza artificiale.')));
     address.style.width = '100%';
@@ -2860,6 +3122,687 @@ function passkeysPanel() {
     panel.append(h('span', { class: 'sub small' }, t('Le passkey funzionano aprendo il sito con il suo dominio in https (per esempio quello che usi fuori casa), non con l\'indirizzo della NAS.')));
   }
   return panel;
+}
+
+// ---------- the profile: sizes, challenges and colors (one record, as on the iPhone) ----------
+
+const PROFILE_ID = '00000000-0000-4000-8000-000000000001';
+
+function profile() {
+  const p = state.profile ?? {};
+  return {
+    id: PROFILE_ID,
+    sizes: Array.isArray(p.sizes) ? p.sizes : [],
+    challenges: Array.isArray(p.challenges) ? p.challenges : [],
+    colors: p.colors?.season ? p.colors : null,
+  };
+}
+
+async function saveProfile(change, done) {
+  try {
+    await api('PUT', `profile/${PROFILE_ID}`, { ...(state.profile ?? {}), ...profile(), ...change });
+    await load();
+    if (done) toast(t(done));
+  } catch (error) {
+    toast(error.message, 5000);
+  }
+  render();
+}
+
+const colorName = (key) => t(COLOR[key]?.name ?? key);
+const colorDot = (key, cls = 'dot') => h('i', { class: cls, style: `background:${COLOR[key]?.rgb ?? 'var(--sub)'}`, title: colorName(key) });
+const pieceThumb = (item) => h('button', { class: 'thumb', title: displayName(item), onclick: () => openItem(item.id) }, cover(item));
+
+// ---------- inspirations ----------
+
+const lookURL = (look) => `/api/photos/${String(look.photo).toUpperCase()}.jpg`;
+
+async function addLooks(files) {
+  const images = [...files].filter((f) => f.type.startsWith('image/'));
+  if (!images.length) return;
+  toast(t('Carico le foto…'), 60_000);
+  let done = 0;
+  for (const file of images) {
+    try {
+      const { blob } = await prepare(file);
+      const now = isoNow();
+      const look = { id: uuid(), photo: uuid(), board: state.board || '', note: '', link: '', created: now, updated: now };
+      await api('PUT', `photos/${look.photo}.jpg`, undefined, blob);
+      await api('PUT', `inspirations/${look.id}`, look);
+      done += 1;
+    } catch (error) {
+      toast(error.message, 5000);
+    }
+  }
+  await load();
+  render();
+  if (done) toast(done === 1 ? t('Foto aggiunta alle ispirazioni.') : `${done} ${t('foto aggiunte alle ispirazioni.')}`);
+}
+
+function inspirationView() {
+  const names = boards(state.looks);
+  if (state.board && !names.includes(state.board)) state.board = null;
+  const loose = looksOn(state.looks, '').length;
+  if (state.board === '' && !loose) state.board = null;
+  const shown = looksOn(state.looks, state.board);
+  const file = h('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true, onchange: () => { addLooks([...file.files]); file.value = ''; } });
+  const chip = (key, label, count) => h('button', { class: `chip ${state.board === key ? 'on' : ''}`, onclick: () => { state.board = key; render(); } },
+    label, h('span', { class: 'n' }, count));
+  const page = h('div', { class: 'looks-page' },
+    pageHead(t('Ispirazioni'), t('Gli outfit che vedi in giro, sulle tue bacheche: da ognuno lo rifai con i tuoi capi.'),
+      h('button', { class: 'btn primary', onclick: () => file.click() }, icon('plus', 'sm'), t('Aggiungi foto')), file),
+    names.length ? h('div', { class: 'bar' }, h('div', { class: 'chips grow' },
+      chip(null, t('Tutte'), state.looks.length),
+      names.map((name) => chip(name, name, looksOn(state.looks, name).length)),
+      loose ? chip('', t('Nessuna bacheca'), loose) : null)) : null,
+    shown.length
+      ? h('div', { class: 'board' }, shown.map((look) => h('button', { class: 'board-pic', onclick: () => openLook(look.id) },
+        h('img', { src: lookURL(look), alt: look.note || t('Ispirazione'), loading: 'lazy' }),
+        look.board && state.board === null ? h('span', { class: 'badge' }, look.board) : null)))
+      : emptyState('bookmark', t('Nessuna ispirazione'), t('Tieni qui gli outfit che vedi in giro: uno screenshot o una foto. Scegli le foto, incollale (Ctrl+V) o trascinale qui: poi le dividi in bacheche e le rifai con i tuoi capi.')));
+  page.addEventListener('dragover', (event) => { event.preventDefault(); });
+  page.addEventListener('drop', (event) => {
+    event.preventDefault();
+    addLooks([...(event.dataTransfer?.files ?? [])]);
+  });
+  return page;
+}
+
+function openLook(id) {
+  const look = state.looks.find((l) => up(l.id) === up(id));
+  if (!look) return;
+  const board = h('input', { type: 'text', value: look.board ?? '', maxlength: 40, placeholder: t('Per esempio Estate, Ufficio, Matrimonio di Giulia.'), list: 'board-names' });
+  const note = h('textarea', { rows: 2, maxlength: 500, placeholder: t('Cosa ti piace di questo outfit?'), value: look.note ?? '' });
+  const link = h('input', { type: 'url', value: look.link ?? '', maxlength: 500, placeholder: 'https://' });
+  const save = async () => {
+    try {
+      await api('PUT', `inspirations/${look.id}`, { ...look, board: board.value.trim(), note: note.value.trim(), link: link.value.trim() });
+      await load();
+      closeDialog();
+      render();
+      toast(t('Salvato.'));
+    } catch (error) {
+      toast(error.message, 5000);
+    }
+  };
+  const remove = async () => {
+    if (!confirm(t('Eliminare questa foto?'))) return;
+    try {
+      await api('DELETE', `inspirations/${look.id}`);
+      await load();
+      closeDialog();
+      render();
+      toast(t('Eliminato.'));
+    } catch (error) {
+      toast(error.message, 5000);
+    }
+  };
+  const again = async () => {
+    closeDialog();
+    try {
+      const res = await fetch(lookURL(look), { credentials: 'same-origin' });
+      if (!res.ok) throw new Error(`${t('Errore')} ${res.status}`);
+      const blob = await res.blob();
+      go('remake');
+      remake(blob);
+    } catch (error) {
+      toast(error.message, 5000);
+    }
+  };
+  const source = webURL(look.link);
+  dialog(look.board?.trim() || t('Ispirazione'), h('div', { class: 'look-edit' },
+    h('div', { class: 'look-full' }, h('img', { src: lookURL(look), alt: '' })),
+    h('div', { class: 'look-fields' },
+      h('button', { class: 'btn primary', disabled: !aiReady(), onclick: again }, icon('photo', 'sm'), t('Rifallo con i miei')),
+      aiReady() ? null : h('span', { class: 'sub small' }, t('Per rifare un outfit serve l\'IA: si imposta nelle impostazioni del sito.')),
+      field(t('Nome della bacheca'), board, h('datalist', { id: 'board-names' }, boards(state.looks).map((name) => h('option', { value: name })))),
+      field(t('Nota'), note),
+      field(t('Da dove viene (link)'), link),
+      source ? h('a', { class: 'btn small', href: source, target: '_blank', rel: 'noopener noreferrer' }, icon('link', 'sm'), t('Apri il link')) : null,
+      h('div', {}, h('button', { class: 'btn small danger', onclick: remove }, t('Elimina'))))),
+  [h('button', { class: 'btn', onclick: closeDialog }, t('Annulla')), h('button', { class: 'btn primary', onclick: save }, t('Salva'))]);
+}
+
+// A picture pasted on the page of the inspirations goes on the board that is open.
+document.addEventListener('paste', (event) => {
+  if (state.tab !== 'inspiration' || !state.status?.signedIn || document.getElementById('dialog')?.open) return;
+  const files = [...(event.clipboardData?.files ?? [])].filter((f) => f.type.startsWith('image/'));
+  if (!files.length) return;
+  event.preventDefault();
+  addLooks(files);
+});
+
+// ---------- challenges and trophies ----------
+
+const CHALLENGE_TEXT = {
+  noBuy: ['Un mese senza comprare', 'Trenta giorni senza aggiungere capi nuovi all\'armadio.', 'cart'],
+  rescue: ['Rimetti i capi dimenticati', 'In trenta giorni rimetti i capi che non indossi da almeno due mesi.', 'box'],
+  capsule: ['Una settimana con 10 capi', 'Sette giorni nel diario usando in tutto dieci capi, scarpe e accessori a parte.', 'suitcase'],
+  noRepeat: ['Mai lo stesso outfit', 'Quattordici giorni nel diario senza ripetere lo stesso abbinamento.', 'shuffle'],
+};
+const TROPHY_TEXT = {
+  first: ['Si parte', 'Il primo giorno nel diario.'],
+  streak7: ['Una settimana di fila', 'Sette giorni di seguito nel diario.'],
+  streak30: ['Un mese di fila', 'Trenta giorni di seguito nel diario.'],
+  streak100: ['Cento giorni', 'Cento giorni di seguito nel diario.'],
+  pieces25: ['Armadio in ordine', 'Venticinque capi nell\'armadio.'],
+  pieces100: ['Tutto catalogato', 'Cento capi nell\'armadio.'],
+  outfits10: ['Dieci outfit', 'Dieci outfit salvati.'],
+  wears30: ['Trenta volte', 'Un capo messo trenta giorni.'],
+  inuse: ['Niente che dorme', 'Otto capi su dieci messi negli ultimi tre mesi.'],
+  paid: ['Ripagato', 'Un capo che costa un euro a uso, o meno.'],
+  rated20: ['So cosa mi piace', 'Venti giorni con il pollice su o giù.'],
+  won5: ['Cinque sfide', 'Cinque sfide vinte.'],
+};
+
+function trophyText(id) {
+  if (id.startsWith('won-')) return [CHALLENGE_TEXT[id.slice(4)]?.[0] ?? id, 'Sfida vinta.'];
+  return TROPHY_TEXT[id] ?? [id, ''];
+}
+
+function challengeProgress(s) {
+  const left = s.daysLeft === 1 ? t('ultimo giorno') : `${s.daysLeft} ${t('giorni rimasti')}`;
+  if (s.kind === 'noBuy') return `${t('Giorno')} ${s.progress} ${t('di')} ${s.goal}`;
+  if (s.kind === 'rescue') return `${s.progress} ${t(s.progress === 1 ? 'capo su' : 'capi su')} ${s.goal}, ${left}`;
+  const days = `${s.progress} ${t(s.progress === 1 ? 'giorno su' : 'giorni su')} ${s.goal}`;
+  if (s.kind === 'capsule') return `${days} ${t('con')} ${s.pieces} ${t('capi')}, ${left}`;
+  return `${days}, ${left}`;
+}
+
+function challengesView() {
+  const runs = profile().challenges;
+  const today = new Date();
+  const run = streak(state.wears, today);
+  const written = new Set(state.wears.map((w) => w.day));
+  const week = [6, 5, 4, 3, 2, 1, 0].map((n) => addDays(today, -n));
+  const list = trophies(state.items, state.outfits, state.wears, runs, today);
+  const earned = list.filter((x) => x.earned).length;
+  const over = runs.filter((r) => typeof r.won === 'boolean' && CHALLENGES[r.kind])
+    .sort((a, b) => String(b.ended ?? '').localeCompare(String(a.ended ?? '')));
+  const day = (key) => fmt(fromKey(key), { day: 'numeric', month: 'short', year: 'numeric' });
+  const start = (kind, goal) => saveProfile({ challenges: [...runs, { id: uuid(), kind, started: dayKey(today), ...(goal ? { goal } : {}) }] });
+  const leave = (open) => {
+    if (!confirm(`${t('Lasciare questa sfida?')} ${t('Quello che hai fatto finora non viene contato. Puoi ricominciarla quando vuoi.')}`)) return;
+    saveProfile({ challenges: runs.filter((r) => r.id !== open.id) });
+  };
+  const challenge = (kind) => {
+    const [title, text, symbol] = CHALLENGE_TEXT[kind];
+    const open = openChallenge(kind, runs);
+    const s = open ? challengeState(open, state.items, state.wears, today) : null;
+    const goal = kind === 'rescue' ? rescueGoal(state.items, state.wears, today) : null;
+    const blocked = kind === 'rescue' && !goal;
+    return h('div', { class: `challenge ${s ? 'on' : ''}` },
+      h('div', { class: 'mark' }, icon(symbol)),
+      h('div', { class: 'grow' },
+        h('div', { class: 'name' }, t(title)),
+        h('div', { class: 'sub small' }, t(text)),
+        s ? [h('div', { class: 'track' }, h('div', { class: 'fill', style: `width:${Math.round(s.progress / Math.max(1, s.goal) * 100)}%` })),
+          h('div', { class: 'small' }, challengeProgress(s))] : null,
+        !s && blocked ? h('div', { class: 'sub small' }, t('Non hai abbastanza capi dimenticati per questa sfida: li stai già mettendo tutti.')) : null),
+      s ? h('button', { class: 'btn small', onclick: () => leave(open) }, t('Lascia'))
+        : h('button', { class: 'btn small primary', disabled: blocked, onclick: () => start(kind, goal) }, t('Inizia')));
+  };
+  return h('div', { class: 'stack' },
+    pageHead(t('Sfide e trofei'), t('I giorni di fila nel diario, le sfide con il tuo armadio e i trofei che hai preso.')),
+    h('section', { class: 'section streak' },
+      h('div', { class: 'row' },
+        h('div', { class: 'count' }, String(run.current)),
+        h('div', { class: 'grow' },
+          h('div', { class: 'name' }, t(run.current === 1 ? 'giorno di fila nel diario' : 'giorni di fila nel diario')),
+          h('div', { class: 'sub small' }, `${t('il tuo record')}: ${run.best}`))),
+      h('div', { class: 'week' }, week.map((date) => h('div', { class: `week-day ${written.has(dayKey(date)) ? 'done' : ''} ${dayKey(date) === dayKey(today) ? 'today' : ''}` },
+        h('span', { class: 'sub small' }, fmt(date, { weekday: 'short' })),
+        h('span', { class: 'tick' }, written.has(dayKey(date)) ? icon('check', 'sm') : null)))),
+      run.today ? null : h('div', { class: 'row' },
+        h('span', { class: 'sub small grow' }, t(run.current > 0 ? 'Segna nel diario cosa indossi oggi per non interromperla.' : 'Segna nel diario cosa indossi oggi: la serie parte da qui.')),
+        h('button', { class: 'btn small', onclick: () => go('diary') }, icon('calendar', 'sm'), t('Diario')))),
+    section('flag', t('Sfide'), null, Object.keys(CHALLENGES).map(challenge)),
+    section('trophy', `${t('Trofei')}: ${earned} ${t('su')} ${list.length}`, null,
+      h('div', { class: 'trophies' }, list.map((x) => {
+        const [title, text] = trophyText(x.id);
+        return h('div', { class: `trophy ${x.earned ? 'earned' : ''}` },
+          h('div', { class: 'mark' }, icon(x.earned ? 'trophy' : 'lock')),
+          h('div', { class: 'name' }, t(title)),
+          h('div', { class: 'sub small' }, t(text)),
+          x.earned ? h('div', { class: 'small got' }, t('Raggiunto')) : h('div', { class: 'sub small' }, `${x.value} / ${x.goal}`));
+      }))),
+    over.length ? section('check', t('Sfide finite'), null, over.map((r) => h('div', { class: 'row' },
+      h('span', { class: r.won ? 'got' : 'sub' }, icon(r.won ? 'check' : 'x', 'sm')),
+      h('span', { class: 'grow' }, t(CHALLENGE_TEXT[r.kind][0])),
+      h('span', { class: 'sub small' }, r.ended ? `${t(r.won ? 'Vinta il' : 'Non riuscita, finita il')} ${day(r.ended)}` : '')))) : null);
+}
+
+// ---------- sizes ----------
+
+function openSizeNote(note, isNew = false) {
+  const notes = profile().sizes;
+  const brand = h('input', { type: 'text', value: note.brand ?? '', maxlength: 60, placeholder: t('Vuota: la tua taglia di sempre') });
+  const kind = h('select', {}, SIZE_KINDS.map((key) => h('option', { value: key, selected: (note.category ?? 'top') === key }, t(CATEGORY[key]?.label ?? key))));
+  const size = h('input', { type: 'text', value: note.size ?? '', maxlength: 20, placeholder: t('M, 42, 32/34…') });
+  const error = h('div', { class: 'error' });
+  const save = () => {
+    if (!cleanSize(size.value)) {
+      error.textContent = t('Scrivi la taglia.');
+      return;
+    }
+    const next = { ...note, brand: brand.value.trim(), category: kind.value, size: cleanSize(size.value) };
+    closeDialog();
+    saveProfile({ sizes: isNew ? [...notes, next] : notes.map((n) => (n.id === note.id ? next : n)) }, 'Salvato.');
+  };
+  const remove = () => {
+    closeDialog();
+    saveProfile({ sizes: notes.filter((n) => n.id !== note.id) });
+  };
+  dialog(t(isNew ? 'Aggiungi una taglia' : 'Taglia'), h('div', { class: 'stack', style: 'gap:14px' },
+    field(t('Marca'), brand),
+    h('div', { class: 'two' }, field(t('Tipo di capo'), kind), field(t('Taglia'), size)),
+    h('span', { class: 'sub small' }, t('Senza marca è la taglia che porti di solito per quel tipo di capo: le marche che vestono diverso vengono segnate.')),
+    error,
+    isNew ? null : h('div', {}, h('button', { class: 'btn small danger', onclick: remove }, t('Elimina')))),
+  [h('button', { class: 'btn', onclick: closeDialog }, t('Annulla')), h('button', { class: 'btn primary', onclick: save }, t('Salva'))]);
+}
+
+function sizesView() {
+  const notes = profile().sizes;
+  const usual = usualSizes(state.items, notes);
+  const all = sizeBrands(state.items, notes);
+  const kind = (key) => t(CATEGORY[key]?.label ?? 'Altro');
+  const noteOf = (id) => notes.find((n) => n.id === id);
+  const add = () => openSizeNote({ id: uuid(), brand: '', category: 'top', size: '' }, true);
+  const tag = (entry) => h(entry.note ? 'button' : 'span', {
+    class: `size-tag ${entry.differs ? 'differs' : ''}`,
+    title: [entry.note ? t('scritta da te') : null, entry.differs ? t('Diversa da quella che porti di solito') : null].filter(Boolean).join(' · ') || null,
+    onclick: entry.note ? () => openSizeNote(noteOf(entry.note)) : null,
+  }, h('span', { class: 'sub' }, kind(entry.category)), h('strong', {}, entry.size), entry.count > 1 ? h('span', { class: 'sub' }, `×${entry.count}`) : null);
+  const list = h('div', { class: 'size-brands' });
+  const draw = () => {
+    const query = state.sizeQuery.trim().toLowerCase();
+    const brands = query ? all.filter((b) => b.name.toLowerCase().includes(query)) : all;
+    list.replaceChildren(...(brands.length
+      ? brands.map((b) => h('div', { class: 'size-brand' }, h('div', { class: 'name' }, b.name), h('div', { class: 'size-tags' }, b.entries.map(tag))))
+      : [h('p', { class: 'sub' }, t('Nessuna marca con questo nome.'))]));
+  };
+  const search = h('input', { type: 'search', placeholder: t('Cerca una marca'), value: state.sizeQuery });
+  search.addEventListener('input', () => { state.sizeQuery = search.value; draw(); });
+  draw();
+  const empty = !usual.length && !all.length;
+  return h('div', { class: 'stack' },
+    pageHead(t('Le mie taglie'), t('Le taglie dei tuoi capi, marca per marca: quando compri sai subito quale prendere.'),
+      h('button', { class: 'btn primary', onclick: add }, icon('plus', 'sm'), t('Aggiungi una taglia'))),
+    empty ? emptyState('ruler', t('Nessuna taglia ancora'), t('Scrivi marca e taglia nella scheda dei tuoi capi, oppure aggiungine una a mano.')) : null,
+    usual.length ? section('ruler', t('Di solito porti'), null, h('div', { class: 'tiles sizes' }, usual.map((entry) => h('button', {
+      class: 'tile', title: t('Cambia la taglia di sempre'),
+      onclick: () => (entry.note ? openSizeNote(noteOf(entry.note)) : openSizeNote({ id: uuid(), brand: '', category: entry.category, size: entry.size }, true)),
+    }, h('div', { class: 'value' }, entry.size), h('div', { class: 'sub small' }, kind(entry.category)),
+    h('div', { class: 'sub small' }, entry.note ? t('scritta da te') : (entry.count === 1 ? t('da 1 capo') : `${t('da')} ${entry.count} ${t('capi')}`)))))) : null,
+    all.length ? section('shirt', t('Marca per marca'), t('Le taglie segnate sono diverse da quella che porti di solito.'),
+      all.length > 6 ? search : null, list) : null);
+}
+
+// ---------- what is missing ----------
+
+function gapTitle(gap) {
+  const name = t(CATEGORY[gap.category]?.name ?? 'Capo');
+  if (!gap.color) return name;
+  const color = colorName(gap.color).toLowerCase();
+  return IT ? `${name}, colore ${color}` : `${name}, ${color}`;
+}
+
+function gapReason(gap) {
+  if (gap.reason === 'missing') return t('Non ne hai ancora: è il primo capo da prendere.');
+  if (gap.reason === 'pairs') return t('Un colore che non hai e che sta bene con tanti dei tuoi capi.');
+  if (gap.reason === 'balance') {
+    return t(gap.category === 'bottom' ? 'Hai molte più maglie che pantaloni: uno in più qui fa tanti outfit nuovi.'
+      : 'Hai molti più pantaloni che maglie: una in più qui fa tanti outfit nuovi.');
+  }
+  if (gap.reason === 'shoes') return t('Hai un solo paio di scarpe per tutto: un secondo cambia ogni outfit.');
+  if (gap.reason === 'season') return t('Non hai niente di adatto a questa stagione da mettere sopra.');
+  return t('Non hai niente di elegante: una camicia chiara risolve cene e colloqui.');
+}
+
+async function wishFromGap(gap) {
+  const now = isoNow();
+  const wish = { id: uuid(), title: gapTitle(gap), link: '', image: '', currency: 'EUR', category: gap.category,
+    notes: `${t('Da «Cosa ti manca»:')} ${gapReason(gap)}`, bought: false, created: now, updated: now };
+  try {
+    await api('PUT', `wishes/${wish.id}`, wish);
+    await load();
+    render();
+    toast(t('Aggiunto alle cose da comprare.'));
+  } catch (error) {
+    toast(error.message, 5000);
+  }
+}
+
+function gapsView() {
+  const season = seasonOf(new Date(), (state.place?.latitude ?? 1) < 0);
+  const found = gaps(state.items, season);
+  const everyday = state.items.filter((i) => !apart(i)).length;
+  const wished = (gap) => state.wishes.some((w) => !w.bought && w.title === gapTitle(gap));
+  return h('div', { class: 'stack' },
+    pageHead(t('Cosa ti manca'), t('I capi che, aggiunti all\'armadio, farebbero più outfit nuovi con quello che hai già. Senza IA: conta tipi e colori.')),
+    found.length ? found.map((gap) => {
+      const mates = piecesOf(gap.with);
+      const done = wished(gap);
+      return h('section', { class: 'section gap' },
+        h('div', { class: 'row' },
+          gap.color ? colorDot(gap.color, 'dot big') : h('div', { class: 'mark' }, icon('plus')),
+          h('div', { class: 'grow' }, h('div', { class: 'name' }, gapTitle(gap)), h('div', { class: 'sub small' }, gapReason(gap))),
+          h('span', { class: 'badge' }, gap.unlocks === 1 ? t('1 abbinamento nuovo') : `${gap.unlocks} ${t('abbinamenti nuovi')}`)),
+        mates.length ? h('div', { class: 'row gap-with' }, h('span', { class: 'sub small' }, t('Sta con')), h('div', { class: 'thumbs' }, mates.map(pieceThumb))) : null,
+        h('div', {}, h('button', { class: 'btn small', disabled: done, onclick: () => wishFromGap(gap) },
+          icon(done ? 'check' : 'cart', 'sm'), t(done ? 'Tra le cose da comprare' : 'Da comprare'))));
+    })
+      : emptyState('search', t(everyday < GAP_MINIMUM ? 'Servono almeno quattro capi' : 'Non ti manca niente di evidente'),
+        t(everyday < GAP_MINIMUM ? 'Aggiungi qualche capo all\'armadio: poi qui vedi cosa lo completerebbe.' : 'Tipi e colori del tuo armadio si abbinano già bene tra loro.')));
+}
+
+// ---------- the colors that suit you ----------
+
+const SEASON_TEXT = { spring: 'Calda, chiara e luminosa', summer: 'Fredda, chiara e morbida', autumn: 'Calda, profonda e terrosa', winter: 'Fredda, profonda e netta' };
+
+async function readColors(file) {
+  if (!file || state.colorsBusy || !aiReady()) return;
+  state.colorsBusy = true;
+  state.colorsError = '';
+  render();
+  try {
+    const photo = await lookPhoto(file);
+    const system = `You are a personal color analyst. You look at a photo of a person's face and say which colors suit them, from the tone of the skin, the color of the eyes and the hair. ${languageRule()}`;
+    const prompt = [
+      "Look at the person in the photo: the undertone of the skin (warm or cool), how light or deep the skin, the eyes and the hair are, and how much contrast there is between them. Choose the color season that fits best.",
+      'Answer only with a JSON object with these keys:',
+      '"season": one of spring, summer, autumn, winter,',
+      `"best": 6-8 of these English words, exactly as written, the colors to wear near the face, the best first: ${COLORS.map(([k]) => k).join(', ')},`,
+      '"avoid": 3-5 of the same words, the colors that take the light off the face,',
+      `"why": two short sentences in ${IT ? 'Italian' : 'English'} on what you saw and why this season.`,
+      'If no face shows in the photo, answer {"season": ""}.',
+    ].join('\n');
+    const answer = await api('POST', 'ai/chat', { system, prompt, image: photo.split(',')[1], json: true });
+    const object = aiObject(answer.text);
+    if (!object) throw new Error(t('L\'IA ha risposto in un modo che non capisco: riprova.'));
+    const key = (word) => (COLOR[word] ? word : COLORS.find(([, name]) => name.toLowerCase() === word)?.[0] ?? null);
+    const read = colorsRead(object, key);
+    if (!read) throw new Error(t('Nella foto non ho visto bene il viso: riprova con un selfie alla luce del giorno, senza filtri.'));
+    state.colorsBusy = false;
+    state.colorsPick = false;
+    await saveProfile({ colors: read });
+    return;
+  } catch (error) {
+    state.colorsError = error.message;
+  }
+  state.colorsBusy = false;
+  if (state.tab === 'colors') render();
+}
+
+function colorsView() {
+  const mine = profile().colors;
+  const subtitle = t('I colori che vicino al viso ti illuminano e quelli che ti spengono.');
+  const swatches = (keys) => h('div', { class: 'swatch-row' }, keys.map((key) => h('span', { class: 'swatch-name' }, colorDot(key, 'dot big'), colorName(key))));
+  if (!mine || state.colorsPick) {
+    const file = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: () => readColors(file.files[0]) });
+    const pick = (season) => {
+      state.colorsPick = false;
+      saveProfile({ colors: { season, good: COLOR_SEASONS[season].good, avoid: COLOR_SEASONS[season].avoid, note: '', byAI: false } });
+    };
+    return h('div', { class: 'stack' },
+      pageHead(t('I tuoi colori'), subtitle, mine ? h('button', { class: 'btn', onclick: () => { state.colorsPick = false; render(); } }, t('Annulla')) : null),
+      h('div', { class: 'drop' },
+        h('div', { class: 'big' }, icon('palette')),
+        h('p', {}, t('Ci sono colori che vicino al viso ti illuminano e altri che ti spengono: dipende da pelle, occhi e capelli. Scoprili con un selfie, o scegli tu la tua stagione.')),
+        h('div', { class: 'row center' }, h('button', { class: 'btn primary', disabled: !aiReady() || state.colorsBusy, onclick: () => file.click() }, icon('photo', 'sm'), t('Scoprili con un selfie')), file),
+        h('p', { class: 'sub small' }, t(aiReady() ? 'Alla luce del giorno, senza filtri e senza trucco pesante. Il selfie non viene salvato.'
+          : 'Per il selfie serve un\'IA che guarda le foto. Senza, scegli la stagione qui sotto.'))),
+      state.colorsBusy ? h('div', { class: 'row sub' }, h('span', { class: 'spin' }), t('L\'IA guarda pelle, occhi e capelli…')) : null,
+      state.colorsError ? h('div', { class: 'error', role: 'alert' }, state.colorsError) : null,
+      section('palette', t('Oppure scegli tu'), null, h('div', { class: 'season-cards' }, Object.keys(COLOR_SEASONS).map((season) => h('button', {
+        class: `season-card ${mine?.season === season ? 'on' : ''}`, onclick: () => pick(season),
+      }, h('div', { class: 'colorbar' }, COLOR_SEASONS[season].good.map((key) => h('span', { style: `flex:1;background:${COLOR[key].rgb}` }))),
+      h('div', { class: 'name' }, t(SEASON_LABEL[season])), h('div', { class: 'sub small' }, t(SEASON_TEXT[season])))))));
+  }
+  const split = colorSplit(state.items, mine);
+  const counted = split.good.length + split.avoid.length + split.neutral.length;
+  return h('div', { class: 'stack' },
+    pageHead(t('I tuoi colori'), subtitle,
+      h('button', { class: 'btn', onclick: () => { state.colorsPick = true; state.colorsError = ''; render(); } }, t('Cambia')),
+      h('button', { class: 'btn danger', onclick: () => { if (confirm(t('Togliere i tuoi colori?'))) saveProfile({ colors: null }); } }, t('Togli'))),
+    h('section', { class: 'section' },
+      h('div', { class: 'colorbar tall' }, mine.good.map((key) => h('span', { style: `flex:1;background:${COLOR[key]?.rgb ?? 'var(--sub)'}`, title: colorName(key) }))),
+      h('div', {}, h('div', { class: 'season-name' }, t(SEASON_LABEL[mine.season] ?? mine.season)), h('div', { class: 'sub' }, t(SEASON_TEXT[mine.season] ?? ''))),
+      mine.note ? h('p', { class: 'sub', style: 'margin:0' }, mine.note) : null),
+    h('div', { class: 'stats' },
+      section('like', t('Ti stanno bene'), null, swatches(mine.good)),
+      section('dislike', t('Meglio lontano dal viso'), null, swatches(mine.avoid))),
+    section('shirt', t('Nel tuo armadio'), counted ? `${split.share}% ${t('di quello che porti vicino al viso è nei tuoi colori')}` : t('Nessun capo con un colore da portare vicino al viso.'),
+      counted ? h('div', { class: 'track' }, h('div', { class: 'fill', style: `width:${split.share}%` })) : null,
+      split.good.length ? [h('div', { class: 'small' }, `${t('Nei tuoi colori')}: ${split.good.length}`), h('div', { class: 'thumbs' }, split.good.slice(0, 24).map(pieceThumb))] : null,
+      split.avoid.length ? [h('div', { class: 'small' }, `${t('Meglio con qualcosa di tuo vicino al viso')}: ${split.avoid.length}`), h('div', { class: 'thumbs' }, split.avoid.slice(0, 24).map(pieceThumb))] : null,
+      h('p', { class: 'sub small', style: 'margin:0' }, t('Contano maglie, vestiti e giacche: pantaloni, scarpe e borse stanno lontano dal viso e vanno bene di ogni colore. Nelle idee del giorno i capi nei tuoi colori pesano un po\' di più.'))));
+}
+
+// ---------- which of the two? ----------
+
+/** Outfits to choose from, in a dialog. */
+function pickOutfit(title, exclude, onPick) {
+  const list = state.outfits.filter((o) => o.id !== exclude && piecesOf(o.items).length)
+    .sort((a, b) => (b.created ?? '').localeCompare(a.created ?? ''));
+  dialog(title, list.length ? h('div', { class: 'grid picker' }, list.map((outfit) => h('button', {
+    type: 'button', class: 'card', onclick: () => { closeDialog(); onPick(outfit); },
+  }, collage(piecesOf(outfit.items)), h('div', { class: 'meta' }, h('div', { class: 'name small' }, outfitName(outfit))))))
+    : h('p', { class: 'sub' }, t('Prima salva un outfit')),
+  [h('button', { class: 'btn', onclick: closeDialog }, t('Annulla'))]);
+}
+
+const voteLink = (poll) => `${location.origin}/vote.html#${poll.token}`;
+
+async function copyLink(poll) {
+  const link = voteLink(poll);
+  try {
+    await navigator.clipboard.writeText(link);
+    toast(t('Link copiato: mandalo a chi vuoi.'));
+  } catch {
+    // Without https the browser does not let a page write the clipboard: the link to copy by hand.
+    dialog(t('Il link per votare'), h('div', { class: 'stack', style: 'gap:12px' },
+      h('input', { type: 'text', readonly: true, value: link, onfocus: (event) => event.target.select() }),
+      h('span', { class: 'sub small' }, t('Copialo e mandalo a chi vuoi.'))),
+    [h('button', { class: 'btn', onclick: closeDialog }, t('Chiudi'))]);
+  }
+}
+
+async function loadPolls() {
+  const c = state.compare;
+  if (c.loading) return;
+  c.loading = true;
+  try {
+    c.polls = (await api('GET', 'polls')).polls ?? [];
+    c.error = '';
+  } catch (error) {
+    c.polls = c.polls ?? [];
+    c.error = error.message;
+  }
+  c.loading = false;
+  if (state.tab === 'compare') render();
+}
+
+async function makePoll() {
+  const c = state.compare;
+  const a = state.outfits.find((o) => o.id === c.a);
+  const b = state.outfits.find((o) => o.id === c.b);
+  if (!a || !b || c.busy) return;
+  c.busy = true;
+  render();
+  try {
+    const side = (outfit) => ({ name: outfit.name?.trim() ?? '', items: piecesOf(outfit.items).map((i) => i.id) });
+    const poll = await api('POST', 'polls', { question: c.question.trim(), a: side(a), b: side(b) });
+    c.polls = [...(c.polls ?? []), poll];
+    c.error = '';
+    c.busy = false;
+    render();
+    copyLink(poll);
+    return;
+  } catch (error) {
+    c.error = error.message;
+  }
+  c.busy = false;
+  render();
+}
+
+async function closePoll(poll) {
+  if (!confirm(`${t('Chiudere questo link?')} ${t('Chi lo apre non potrà più votare, e i voti vengono cancellati.')}`)) return;
+  try {
+    await api('DELETE', `polls/${poll.id}`);
+    state.compare.polls = (state.compare.polls ?? []).filter((p) => p.id !== poll.id);
+  } catch (error) {
+    toast(error.message, 5000);
+  }
+  render();
+}
+
+function compareView() {
+  const c = state.compare;
+  const subtitle = t('Indeciso tra due outfit? Mettili uno accanto all\'altro e manda il link: chi lo apre vota con un tocco.');
+  if (c.polls === null) loadPolls();
+  const usable = state.outfits.filter((o) => piecesOf(o.items).length);
+  const slot = (key, letter) => {
+    const outfit = state.outfits.find((o) => o.id === c[key]);
+    const other = key === 'a' ? c.b : c.a;
+    const choose = () => pickOutfit(`${t('Scegli l\'outfit')} ${letter}`, other, (picked) => { c[key] = picked.id; render(); });
+    return h('div', { class: 'side' },
+      h('div', { class: 'letter' }, letter),
+      outfit ? [collage(piecesOf(outfit.items)), h('div', { class: 'name' }, outfitName(outfit)), h('button', { class: 'btn small', onclick: choose }, t('Cambia'))]
+        : h('button', { class: 'side-pick', onclick: choose }, icon('plus'), `${t('Scegli l\'outfit')} ${letter}`));
+  };
+  const question = h('input', { type: 'text', maxlength: 140, placeholder: t('Per la cena di sabato?'), value: c.question });
+  question.addEventListener('input', () => { c.question = question.value; });
+  const until = (poll) => fmt(new Date(poll.expires), { day: 'numeric', month: 'long' });
+  const pollRow = (poll) => {
+    const total = (poll.votes?.a ?? 0) + (poll.votes?.b ?? 0);
+    const share = total ? Math.round((poll.votes.a / total) * 100) : 50;
+    const name = (side, letter) => side.name || `${t('Outfit')} ${letter}`;
+    return h('div', { class: 'poll-row' },
+      h('div', { class: 'row' },
+        h('div', { class: 'grow' }, h('div', { class: 'name' }, poll.question || t('Quale dei due?')),
+          h('div', { class: 'sub small' }, total ? `${total === 1 ? t('1 voto') : `${total} ${t('voti')}`} · ${t('vale fino al')} ${until(poll)}` : `${t('Ancora nessun voto. Vale fino al')} ${until(poll)}.`)),
+        h('button', { class: 'btn small', onclick: () => copyLink(poll) }, icon('link', 'sm'), t('Copia il link')),
+        h('button', { class: 'btn small danger', onclick: () => closePoll(poll) }, t('Chiudi il link'))),
+      h('div', { class: 'votes' },
+        h('span', { class: 'small' }, `A · ${name(poll.a, 'A')}`, h('strong', {}, ` ${poll.votes?.a ?? 0}`)),
+        h('div', { class: `votebar ${total ? '' : 'none'}` }, h('i', { style: `width:${share}%` })),
+        h('span', { class: 'small right' }, h('strong', {}, `${poll.votes?.b ?? 0} `), `${name(poll.b, 'B')} · B`)));
+  };
+  if (usable.length < 2 && !(c.polls ?? []).length) {
+    return h('div', {}, pageHead(t('Quale dei due?'), subtitle),
+      emptyState('split', t('Servono due outfit'), t('Salva almeno due outfit: poi qui li metti a confronto.')),
+      h('div', { class: 'center' }, h('button', { class: 'btn', onclick: () => go('outfits') }, icon('grid', 'sm'), t('Outfit'))));
+  }
+  return h('div', { class: 'stack compare' },
+    pageHead(t('Quale dei due?'), subtitle),
+    h('section', { class: 'section' },
+      h('div', { class: 'sides' }, slot('a', 'A'), slot('b', 'B')),
+      field(t('La domanda (se vuoi)'), question),
+      h('div', { class: 'row' },
+        h('button', { class: 'btn primary', disabled: !c.a || !c.b || c.busy, onclick: makePoll }, icon('link', 'sm'), t('Crea il link per votare')),
+        c.busy ? h('span', { class: 'spin' }) : null),
+      c.error ? h('div', { class: 'error', role: 'alert' }, c.error) : null,
+      h('span', { class: 'sub small' }, t('Chi apre il link vede i due outfit e vota, senza app e senza account. Vede solo questi capi, non il resto dell\'armadio.'))),
+    (c.polls ?? []).length ? h('section', { class: 'section' },
+      h('div', { class: 'section-head row' }, h('h3', { class: 'grow' }, icon('link'), t('I tuoi link')),
+        h('button', { class: 'btn small', disabled: c.loading, onclick: loadPolls }, t('Aggiorna'))),
+      h('p', { class: 'sub small', style: 'margin:0' }, t('Un link vale una settimana.')),
+      [...c.polls].reverse().map(pollRow)) : null);
+}
+
+// ---------- try it on ----------
+
+/** A photo of a piece as the picture service wants it: on white (a cutout has no background), not too big. */
+async function flatPhoto(url, side = 768) {
+  const res = await fetch(url, { credentials: 'same-origin' });
+  if (!res.ok) throw new Error(`${t('Errore')} ${res.status}`);
+  const bitmap = await createImageBitmap(await res.blob());
+  const scale = Math.min(1, side / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL('image/jpeg', 0.88).split(',')[1];
+}
+
+const tryOnSent = (outfit) => tryOnPieces(piecesOf(outfit?.items).filter((i) => i.photos?.length));
+
+async function tryOn() {
+  const s = state.tryon;
+  const outfit = state.outfits.find((o) => o.id === s.outfit);
+  const pieces = tryOnSent(outfit);
+  if (!s.person || !pieces.length || s.busy) return;
+  s.busy = true;
+  s.error = '';
+  s.result = null;
+  render();
+  try {
+    const garments = [];
+    for (const piece of pieces) garments.push(await flatPhoto(photoURL(piece.photos[0])));
+    const answer = await api('POST', 'ai/tryon', { person: s.person.split(',')[1], garments, prompt: tryOnPrompt(pieces.map(displayName)) });
+    if (!answer?.image) throw new Error(t('Il servizio delle immagini non ha mandato un\'immagine.'));
+    s.result = `data:image/${answer.image.startsWith('/9j/') ? 'jpeg' : 'png'};base64,${answer.image}`;
+  } catch (error) {
+    s.error = error.message;
+  }
+  s.busy = false;
+  if (state.tab === 'tryon') render();
+}
+
+function tryOnView() {
+  const s = state.tryon;
+  const subtitle = t('Guarda come ti sta un outfit prima di metterlo: una tua foto, un outfit, e un servizio che crea immagini te lo disegna addosso.');
+  if (!state.status.ai?.images) {
+    return h('div', {}, pageHead(t('Provalo addosso'), subtitle),
+      emptyState('user', t('Serve un servizio che crea immagini'), t('Scrivi il suo indirizzo e il modello nelle impostazioni del sito, sotto Intelligenza artificiale.')),
+      h('div', { class: 'center' }, h('button', { class: 'btn', onclick: () => go('settings') }, icon('settings', 'sm'), t('Impostazioni'))));
+  }
+  const outfit = state.outfits.find((o) => o.id === s.outfit);
+  const sent = tryOnSent(outfit);
+  const file = h('input', { type: 'file', accept: 'image/*', hidden: true });
+  file.addEventListener('change', async () => {
+    if (!file.files[0]) return;
+    try {
+      s.person = await lookPhoto(file.files[0]);
+      s.result = null;
+      s.error = '';
+    } catch {
+      s.error = t('Foto non leggibile.');
+    }
+    render();
+  });
+  const chooseOutfit = () => pickOutfit(t('Scegli un outfit'), null, (picked) => { s.outfit = picked.id; s.result = null; s.error = ''; render(); });
+  return h('div', { class: 'stack tryon' },
+    pageHead(t('Provalo addosso'), subtitle),
+    h('section', { class: 'section' },
+      h('div', { class: 'sides' },
+        h('div', { class: 'side' },
+          s.person ? [h('div', { class: 'look-photo' }, h('img', { src: s.person, alt: t('La tua foto') })),
+            h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: () => file.click() }, t('Cambia la tua foto')),
+              h('button', { class: 'btn small', onclick: () => { s.person = null; s.result = null; render(); } }, t('Togli la foto')))]
+            : h('button', { class: 'side-pick', onclick: () => file.click() }, icon('user'), t('Scegli la tua foto'), h('span', { class: 'sub small' }, t('Intera, in piedi, di fronte'))),
+          file),
+        h('div', { class: 'side' },
+          outfit ? [collage(piecesOf(outfit.items)), h('div', { class: 'row' }, h('span', { class: 'name grow' }, outfitName(outfit)), h('button', { class: 'btn small', onclick: chooseOutfit }, t('Cambia l\'outfit')))]
+            : h('button', { class: 'side-pick', disabled: !state.outfits.length, onclick: chooseOutfit }, icon('grid'), t(state.outfits.length ? 'Scegli l\'outfit' : 'Prima salva un outfit')))),
+      h('span', { class: 'sub small' }, t('La tua foto resta in questa pagina e non viene salvata. Parte, insieme alle foto dei capi, solo quando premi «Provalo addosso», verso il servizio delle immagini impostato sul server.')),
+      h('div', { class: 'row' },
+        h('button', { class: 'btn primary', disabled: !s.person || !sent.length || s.busy, onclick: tryOn }, icon('sparkles', 'sm'), t(s.busy ? 'Lo disegno…' : 'Provalo addosso')),
+        s.busy ? h('span', { class: 'spin' }) : null),
+      s.busy ? h('span', { class: 'sub small' }, t('Può volerci anche un minuto: lascia aperta questa pagina.')) : null,
+      outfit && !sent.length ? h('div', { class: 'error' }, t('I capi di questo outfit non hanno foto.')) : null,
+      outfit && sent.length ? h('span', { class: 'sub small' }, `${t('Mando')} ${sent.length} ${t('capi')}: ${t('quelli con una foto, prima i vestiti e poi le scarpe, al massimo')} ${TRYON_LIMIT}.`) : null,
+      s.error ? h('div', { class: 'error', role: 'alert' }, s.error) : null),
+    s.result ? h('section', { class: 'section' },
+      h('div', { class: 'section-head' }, h('h3', {}, icon('sparkles'), t('Tu con l\'outfit addosso'))),
+      h('div', { class: 'tryon-result' }, h('img', { src: s.result, alt: t('Tu con l\'outfit addosso') })),
+      h('div', {}, h('a', { class: 'btn', href: s.result, download: `shadowwear-${dayKey(new Date())}.${s.result.startsWith('data:image/jpeg') ? 'jpg' : 'png'}` }, icon('download', 'sm'), t('Scarica l\'immagine'))),
+      h('span', { class: 'sub small' }, t('È un disegno fatto da un\'IA: dà un\'idea dell\'insieme, non della vestibilità. L\'immagine non viene salvata.'))) : null);
 }
 
 document.getElementById('dialog').addEventListener('click', (event) => {

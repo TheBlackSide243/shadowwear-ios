@@ -34,7 +34,7 @@ struct TodayView: View {
         Stylist.suggestions(items: closet.items.filter { !$0.stored }, outfits: closet.outfits, lastWorn: closet.lastWorn,
                             outfitLastWorn: outfitLastWorn, conditions: weather.today,
                             seed: SeededRandom.seed(for: today, shuffle: shuffle),
-                            taste: Taste(dirty: Set(closet.laundry.map(\.id)), affinity: Care.affinity(closet.wears)))
+                            taste: closet.taste)
     }
 
     var body: some View {

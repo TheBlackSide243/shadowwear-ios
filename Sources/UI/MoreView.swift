@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// The fifth tab: the tools around the closet (stylist, selfie, an outfit made again from a photo,
-/// mixer, suitcase, laundry, seasons, clear-out, things to buy, numbers) and the settings.
+/// try-on, colors, mixer, suitcase, laundry, seasons, clear-out, things to buy, what is missing,
+/// sizes, numbers, inspirations, "which of the two", challenges) and the settings.
 struct MoreView: View {
     @Environment(Closet.self) private var closet
     @Environment(AIService.self) private var ai
@@ -11,6 +12,7 @@ struct MoreView: View {
 
     enum Tool: String, Hashable, CaseIterable {
         case stylist, selfie, remake, mixer, packing, laundry, season, clearOut, wishlist, stats, ai
+        case tryOn, colors, gaps, sizes, inspiration, compare, challenges
     }
 
     var body: some View {
@@ -21,6 +23,13 @@ struct MoreView: View {
                         row(.stylist, "Chiedi allo stylist", "Cosa metto stasera? Cosa manca nel mio armadio?", "bubble.left.and.text.bubble.right")
                         row(.selfie, "Selfie dell'outfit", "Fatti una foto: l'IA riconosce i tuoi capi e li segna nel diario.", "person.crop.square.badge.camera")
                         row(.remake, "Rifallo con i miei", "Un outfit visto in una foto, rifatto con i capi del tuo armadio.", "photo.on.rectangle.angled")
+                        row(.tryOn, "Provalo addosso", "Un outfit disegnato su una tua foto, per vedere come ti sta.", "figure.stand")
+                        row(.colors, "I tuoi colori", colorsText, "paintpalette")
+                    }
+                    Panel("Ispirazione e sfide") {
+                        row(.inspiration, "Ispirazioni", inspirationText, "photo.stack")
+                        row(.compare, "Quale dei due?", "Due outfit a confronto: chiedi a un amico con un'immagine o un link.", "rectangle.split.2x1")
+                        row(.challenges, "Sfide e trofei", challengesText, "trophy")
                     }
                     Panel("Il tuo armadio") {
                         row(.mixer, "Mixer", "Scorri sopra, sotto e scarpe: l'outfit si compone davanti a te.", "shuffle")
@@ -29,6 +38,8 @@ struct MoreView: View {
                         row(.season, "Cambio di stagione", "Cosa mettere via e cosa tirare fuori.", "arrow.triangle.2.circlepath")
                         row(.clearOut, "Pulizia dell'armadio", "I capi che non metti da tanto: tienili o lasciali andare.", "archivebox")
                         row(.wishlist, "Cosa comprare", wishText, "cart")
+                        row(.gaps, "Cosa ti manca", "Il capo che, se lo comprassi, useresti di più.", "puzzlepiece")
+                        row(.sizes, "Le mie taglie", "La tua taglia marca per marca, per quando compri.", "ruler")
                         row(.stats, "Statistiche", "Cosa metti, cosa no, i colori e il costo per uso.", "chart.bar")
                     }
                     Panel("Impostazioni") {
@@ -60,6 +71,13 @@ struct MoreView: View {
                 case .wishlist: WishlistView()
                 case .stats: StatsView()
                 case .ai: AISettingsView()
+                case .tryOn: TryOnView()
+                case .colors: ColorsView()
+                case .gaps: GapsView()
+                case .sizes: SizesView()
+                case .inspiration: InspirationView()
+                case .compare: CompareView()
+                case .challenges: ChallengesView()
                 }
             }
             .appDestinations()
@@ -82,6 +100,24 @@ struct MoreView: View {
     private var wishText: String {
         let n = closet.wishes.filter { !$0.bought }.count
         return n == 0 ? String(localized: "Link e prezzi delle cose che vuoi.") : String(localized: "\(n) nella lista, con i prezzi controllati.")
+    }
+
+    private var colorsText: String {
+        if let season = closet.profile.colors.flatMap({ ColorSeason(rawValue: $0.season) }) {
+            return String(localized: "La tua stagione: \(season.label.lowercased()).")
+        }
+        return String(localized: "I colori che ti stanno bene, da un selfie o scelti da te.")
+    }
+
+    private var inspirationText: String {
+        let n = closet.inspirations.count
+        return n == 0 ? String(localized: "Gli outfit che vedi in giro, divisi in bacheche.")
+            : (n == 1 ? String(localized: "1 foto salvata.") : String(localized: "\(n) foto salvate."))
+    }
+
+    private var challengesText: String {
+        let streak = Streak.of(closet.wears).current
+        return streak > 1 ? String(localized: "\(streak) giorni di fila nel diario.") : String(localized: "Giorni di fila, sfide da provare e trofei.")
     }
 
     private func row(_ tool: Tool, _ title: String, _ detail: String, _ symbol: String) -> some View {

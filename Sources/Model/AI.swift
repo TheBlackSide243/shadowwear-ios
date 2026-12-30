@@ -47,6 +47,8 @@ struct AIConfig: Codable, Equatable {
     var textModel = ""
     /// The model of the server's Ollama this iPhone uses (empty: the one chosen on the site).
     var serverModel = ""
+    /// The model of the user's service that makes pictures, for "Provalo addosso" (e.g. gpt-image-1).
+    var imageModel = ""
     /// New pieces are named and tagged by the AI as they are added.
     var autoTag = true
     /// The provider was chosen once (at the first launch or in Settings): not asked again.
@@ -61,6 +63,7 @@ struct AIConfig: Codable, Equatable {
         visionModel = try c.decodeIfPresent(String.self, forKey: .visionModel) ?? ""
         textModel = try c.decodeIfPresent(String.self, forKey: .textModel) ?? ""
         serverModel = try c.decodeIfPresent(String.self, forKey: .serverModel) ?? ""
+        imageModel = try c.decodeIfPresent(String.self, forKey: .imageModel) ?? ""
         autoTag = try c.decodeIfPresent(Bool.self, forKey: .autoTag) ?? true
         chosen = try c.decodeIfPresent(Bool.self, forKey: .chosen) ?? false
     }
@@ -169,6 +172,16 @@ final class AIService {
     }
 
     var isOn: Bool { canSee || canTalk }
+
+    /// There is a service that makes pictures (for "Provalo addosso"): the server's, or the user's own.
+    var canDress: Bool {
+        if demo { return true }
+        return switch config.provider {
+        case .off, .device: false
+        case .server: sync.isOn && sync.aiImages
+        case .custom: customBase != nil && !config.imageModel.isEmpty
+        }
+    }
 
     /// One line on what the AI is now, for the settings and the tools.
     var summary: String {
@@ -490,6 +503,89 @@ final class AIService {
         """
         let talk = history.suffix(10).map { ($0.fromUser ? "Person: " : "Stylist: ") + $0.text }.joined(separator: "\n")
         return try await ask(system: system, prompt: talk + "\nStylist:")
+    }
+
+    /// Which colors suit the person in a selfie: one of the four color seasons, and the colors of
+    /// the palette to wear near the face and to leave alone.
+    func colors(in selfie: UIImage) async throws -> ColorProfile {
+        let system = "You are a personal color analyst. You look at a photo of a person's face and say which colors suit them, from the tone of the skin, the color of the eyes and the hair. \(languageRule)"
+        let prompt = """
+        Look at the person in the photo: the undertone of the skin (warm or cool), how light or deep the skin, the eyes and the hair are, and how much contrast there is between them. Choose the color season that fits best.
+        Answer only with a JSON object with these keys:
+        "season": one of spring, summer, autumn, winter,
+        "best": 6-8 of these English words, exactly as written, the colors to wear near the face, the best first: \(PaletteColor.all.map(\.key).joined(separator: ", ")),
+        "avoid": 3-5 of the same words, the colors that take the light off the face,
+        "why": two short sentences in \(italian ? "Italian" : "English") on what you saw and why this season.
+        If no face shows in the photo, answer {"season": ""}.
+        """
+        let text = try await ask(system: system, prompt: prompt, image: selfie, json: true)
+        guard let object = AIJSON.object(text) else { throw AIError.message(String(localized: "L'IA ha risposto in un modo che non capisco: riprova.")) }
+        guard let profile = ColorMatch.read(object) else {
+            throw AIError.message(String(localized: "Nella foto non ho visto bene il viso: riprova con un selfie alla luce del giorno, senza filtri."))
+        }
+        return profile
+    }
+
+    /// The outfit drawn on the photo of the person, by the server's picture service or the user's own.
+    func tryOn(person: UIImage, pieces: [(name: String, image: UIImage)]) async throws -> UIImage {
+        guard let personData = Self.flat(person, side: 1024) else { throw AIError.message(String(localized: "Foto non leggibile.")) }
+        let garments = pieces.compactMap { Self.flat($0.image, side: 768) }
+        guard !garments.isEmpty, garments.count == pieces.count else { throw AIError.message(String(localized: "Le foto dei capi non si leggono.")) }
+        let prompt = TryOn.prompt(pieces.map(\.name))
+        let data: Data
+        switch config.provider {
+        case .server:
+            data = try await sync.tryOn(person: personData, garments: garments, prompt: prompt)
+        case .custom:
+            data = try await tryOnCustom(person: personData, garments: garments, prompt: prompt)
+        case .off, .device:
+            throw AIError.message(String(localized: "Per provare un outfit addosso serve un servizio che crea immagini: quello del server ShadowWear o un tuo servizio IA."))
+        }
+        guard let image = UIImage(data: data) else { throw AIError.message(String(localized: "Il servizio delle immagini ha dato una risposta vuota.")) }
+        return image
+    }
+
+    /// A photo as a JPEG on white (a cut-out has no background of its own), no bigger than `side`.
+    private static func flat(_ image: UIImage, side: CGFloat) -> Data? {
+        let small = Closet.thumbnail(image, side: side)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        let flat = UIGraphicsImageRenderer(size: small.size, format: format).image { context in
+            UIColor.white.setFill()
+            context.fill(CGRect(origin: .zero, size: small.size))
+            small.draw(in: CGRect(origin: .zero, size: small.size))
+        }
+        return flat.jpegData(compressionQuality: 0.9)
+    }
+
+    private func tryOnCustom(person: Data, garments: [Data], prompt: String) async throws -> Data {
+        guard let base = customBase else { throw AIError.message(String(localized: "Scrivi l'indirizzo del tuo servizio IA.")) }
+        guard !config.imageModel.isEmpty else { throw AIError.message(String(localized: "Scegli il modello che crea le immagini.")) }
+        let boundary = "shadowwear-" + UUID().uuidString
+        var request = URLRequest(url: base.appendingPathComponent("images/edits"), timeoutInterval: 420)
+        request.httpMethod = "POST"
+        request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+        let key = apiKey
+        if !key.isEmpty { request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization") }
+        request.httpBody = TryOn.form(fields: [("model", config.imageModel), ("prompt", prompt), ("n", "1")],
+                                      images: [person] + garments, boundary: boundary)
+        let data: Data, response: URLResponse
+        do {
+            (data, response) = try await URLSession.shared.data(for: request)
+        } catch {
+            throw AIError.message(String(localized: "Il servizio IA non risponde: \(error.localizedDescription)"))
+        }
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        guard (200..<300).contains(status) else {
+            let detail = (object?["error"] as? [String: Any])?["message"] as? String ?? (object?["error"] as? String) ?? ""
+            throw AIError.message(String(localized: "Il servizio IA ha risposto \(status). \(detail)"))
+        }
+        let answer = TryOn.answer(object)
+        if let image = answer.data { return image }
+        if let url = answer.url, let (fetched, _) = try? await URLSession.shared.data(from: url), !fetched.isEmpty { return fetched }
+        throw AIError.message(String(localized: "Il servizio delle immagini ha dato una risposta vuota."))
     }
 
     /// A few tips for the suitcase, on top of the list the app makes.

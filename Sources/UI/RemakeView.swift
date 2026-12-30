@@ -4,6 +4,8 @@ import SwiftUI
 /// and the AI makes it again with the pieces of the closet. What is missing can go among the
 /// things to buy. The photo is not kept.
 struct RemakeView: View {
+    /// A picture to start from at once: one kept among the inspirations.
+    var start: UIImage?
     @Environment(Closet.self) private var closet
     @Environment(AIService.self) private var ai
     @Environment(\.scenePhase) private var scenePhase
@@ -85,6 +87,10 @@ struct RemakeView: View {
         .onAppear { canPaste = UIPasteboard.general.hasImages }
         .onChange(of: scenePhase) { canPaste = UIPasteboard.general.hasImages }
         .task {
+            if let start, photo == nil, ai.canSee, !Demo.isOn {
+                await look(start)
+                return
+            }
             // For the picture: a look already read, without asking anybody.
             guard Demo.screen == "remake", photo == nil else { return }
             let demo = Demo.look(closet)
